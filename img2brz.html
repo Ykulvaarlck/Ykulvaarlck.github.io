@@ -369,6 +369,10 @@ function encode(cells, rowEnd, w, h, limit, short) {
 /* Text right runs along world -X, up along world +Z. */
 const RIGHT_X = -1;
 
+/* The client that wrote the reference clipboards. Cosmetic, but brs-js's
+   default of CL0 marks the bundle as coming from nowhere. */
+const GAME_VERSION = "CL15526";
+
 /* One anchor micro per component. It wants to sit exactly where that
    component's text starts drawing: the left edge of its first row, which
    makes both offsets zero. If that cell is taken it looks for the nearest
@@ -581,16 +585,32 @@ function buildSave(anchors, opts) {
     brick_assets: ["PB_DefaultMicroBrick"],
     bricks,
   };
+  const now = stamp(new Date());
   const write = {
     externalAssets: [{ type: "BrickFontDescriptor", name: font }],
-    bundle: { name: name || "img2brz" },
+    bundle: {
+      name: name || "img2brz",
+      description: "",
+      createdAt: now,
+      updatedAt: now,
+      color: { r: 1, g: 1, b: 1, a: 1 },
+      gameVersion: GAME_VERSION,
+    },
   };
   if (asPrefab) write.prefab = makePrefab(bricks);
   return { save, write };
 }
 
 /* The game's own prefab bounds cover the bricks only and ignore the text they
-   draw, so this does the same. */
+   draw, so this does the same.
+
+   The pivot is read in the frame you get after adding addedGlobalGridOffset,
+   and every prefab the game writes centres that frame on the bounds: the
+   offset is minus the centre of the brick box, leaving the pivot centre at
+   the origin. Writing a zero offset and a pivot sitting out at the box centre
+   describes the same geometry but the game does not place it correctly, so
+   match what the game writes. Brick coordinates are whole centimetres, so a
+   box with an odd span leaves half a centimetre in the pivot centre. */
 function makePrefab(bricks) {
   const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
   for (const b of bricks) {
@@ -599,8 +619,10 @@ function makePrefab(bricks) {
       hi[i] = Math.max(hi[i], b.position[i] + b.size[i]);
     }
   }
+  const mid = [0, 1, 2].map(i => (lo[i] + hi[i]) / 2);
+  const shift = mid.map(v => -Math.round(v));
   const pivot = {
-    center: { x: (lo[0] + hi[0]) / 2, y: (lo[1] + hi[1]) / 2, z: (lo[2] + hi[2]) / 2 },
+    center: { x: mid[0] + shift[0], y: mid[1] + shift[1], z: mid[2] + shift[2] },
     halfExtent: { x: (hi[0] - lo[0]) / 2, y: (hi[1] - lo[1]) / 2, z: (hi[2] - lo[2]) / 2 },
   };
   return {
@@ -610,10 +632,18 @@ function makePrefab(bricks) {
       bottomStudsDirection: "Z_Negative", topStudsDirection: "Z_Positive",
       bBottomStudsValid: true, bTopStudsValid: true,
     },
-    addedGlobalGridOffset: { x: 0, y: 0, z: 0 },
+    addedGlobalGridOffset: { x: shift[0], y: shift[1], z: shift[2] },
     bIsPhysicsGrid: false, bFreezePhysicsGrid: false,
     bFreezeGlobalGrid: false, bIsMicrochipPrefab: false,
   };
+}
+
+/* The game stamps its bundles; brs-js leaves the fields empty, which is what
+   made the generated files stand out next to a real clipboard. */
+function stamp(d) {
+  const p = n => String(n).padStart(2, "0");
+  return d.getFullYear() + "." + p(d.getMonth() + 1) + "." + p(d.getDate()) + "-" +
+         p(d.getHours()) + "." + p(d.getMinutes()) + "." + p(d.getSeconds());
 }
 
 /* Everything above, in order. */
@@ -634,7 +664,7 @@ function convert(data, w, h, o) {
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { convert, encode, readCells, planAnchors, buildSave, EM, BLOCK, BR, RIGHT_X };
+  module.exports = { convert, encode, readCells, planAnchors, buildSave, makePrefab, EM, BLOCK, BR, RIGHT_X };
 }
 // ===== CORE END =====
 
