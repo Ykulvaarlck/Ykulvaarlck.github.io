@@ -138,7 +138,7 @@ kbd{font-family:var(--mono); background:#fff; border:1px solid var(--line); padd
         <div class="legend" id="legend" hidden>
           <span><i class="swatch" style="background:#0f7d74"></i>chunk boundary</span>
           <span><i class="swatch" style="background:#a8560f"></i>anchor micro</span>
-          <span><i class="swatch" style="background:#d02a12"></i>corner marker</span>
+          <span><i class="swatch" style="background:#d02a12"></i>red brick</span>
         </div>
       </div>
     </div>
@@ -271,7 +271,7 @@ kbd{font-family:var(--mono); background:#fff; border:1px solid var(--line); padd
     <p>Width and height set how big the picture is drawn, not how many pixels it has: they change the text size and leave the resolution alone. Pixels per stud is the resampling control, and Reset puts it back to one output pixel per source pixel at the current width.</p>
     <p>Text reads along world -X and stacks up +Z, so the picture hangs in the XZ plane on one Y. Anchors sit at the left edge of the row their text starts on, which keeps both offsets near zero, and they never leave the picture's own rectangle: bottom rows are pulled up, crowded ones look for the nearest free 2cm slot, and every one of them carries the offset that puts its text back where it belongs. If a picture is too small to hold one micro per component they spill out, and the Output panel says how many.</p>
     <p>Merging nudges each pixel onto its neighbours' colour where the shift stays under the tolerance, in reading order and wrapping across rows exactly as the colour tag does, which turns scattered near-identical pixels into one long run and one tag. The run re-centres itself on everything it has swallowed rather than sticking with the colour it opened on, and nothing is ever moved further than the tolerance: 1 is around four steps of 8-bit grey and is hard to see, while 2 flattens film grain and faint texture. On a noisy photograph it typically cuts the character count by half or more.</p>
-    <p>Bricks sit on whole centimetres, so a picture whose size is not a whole number of them cannot be boxed exactly. Its top left corner is pinned to the grid and the leftover sliver, always under one centimetre, is left at the bottom right beside the corner marker.</p>
+    <p>Bricks sit on whole centimetres, so a picture whose size is not a whole number of them cannot be boxed exactly. Its top left corner is pinned to the grid and the leftover sliver, always under one centimetre, is left at the bottom right. The red brick starts in that corner, grows upward until something stops it, and if only the top edge did, grows leftward as well, so it ends up filling everything the anchors are not using.</p>
   </div>
 </main>
 
@@ -495,7 +495,7 @@ function encode(cells, rowEnd, w, h, limit, short) {
 }
 
 /* Text right runs along world -X, up along world +Z. */
-const VERSION = "1.4.3";
+const VERSION = "1.4.4";
 const RIGHT_X = -1;
 
 /* The client that wrote the reference clipboards. Cosmetic, but brs-js's
@@ -566,14 +566,36 @@ function planAnchors(chunks, opts) {
 
   /* A marker in the far corner, so the bricks' bounding box covers the whole
      picture rather than just the column of anchors. Right is -X and down is
-     -Z, so the bottom right corner is the smallest of both. Skipped when the
-     picture has no room for it or an anchor already sits there. */
+     -Z, so the bottom right corner is the smallest of both. It starts as one
+     micro and grows upward as far as it can, and if nothing but the top edge
+     stopped it, it then grows leftward too. Growth is in 2cm steps to keep
+     the centre and half extents whole. Skipped when the picture has no room
+     for it or an anchor already sits there. */
   let corner = null;
   if (roomy && free(taken, box.xMin, box.zMin)) {
+    let x0 = box.xMin - MICRO_HALF, x1 = box.xMin + MICRO_HALF;
+    let z0 = box.zMin - MICRO_HALF, z1 = box.zMin + MICRO_HALF;
+    const zTop = box.zMax + MICRO_HALF, xLeft = box.xMax + MICRO_HALF;
+    const clear = (ax0, ax1, az0, az1) => !out.some(a =>
+      a.position[0] >= ax0 && a.position[0] <= ax1 &&
+      a.position[2] >= az0 && a.position[2] <= az1);
+
+    let toppedOut = false;
+    for (;;) {
+      if (z1 + 2 > zTop) { toppedOut = true; break; }
+      if (!clear(x0, x1, z1, z1 + 2)) break;      // a brick is in the way
+      z1 += 2;
+    }
+    if (toppedOut) {
+      while (x1 + 2 <= xLeft && clear(x1, x1 + 2, z0, z1)) x1 += 2;
+    }
+
     taken.add(box.xMin + "," + box.zMin);
     corner = {
-      position: [box.xMin, planeY, box.zMin],
-      cell: [(-box.xMin - u0) / px, (v0 - box.zMin) / px],
+      position: [(x0 + x1) / 2, planeY, (z0 + z1) / 2],
+      size: [(x1 - x0) / 2, MICRO_HALF, (z1 - z0) / 2],
+      // in image pixels: left edge, top edge, width, height
+      rect: [(-x1 - u0) / px, (v0 - z1) / px, (x1 - x0) / px, (z1 - z0) / px],
     };
   }
 
@@ -698,7 +720,7 @@ function buildSave(anchors, opts) {
 
   if (corner) bricks.push({
     asset_name_index: 0,
-    size: [MICRO_HALF, MICRO_HALF, MICRO_HALF],
+    size: corner.size,
     position: corner.position,
     direction: 4,
     rotation: 1,
@@ -1015,9 +1037,12 @@ function paint() {
     ctx.fillRect(a.cell[0] * z - 1, a.cell[1] * z - 1, Math.max(2, z), Math.max(2, z));
   }
   if (state.result.corner) {
-    const c = state.result.corner.cell;
-    ctx.fillStyle = "#d02a12";
-    ctx.fillRect(c[0] * z - 1, c[1] * z - 1, Math.max(3, z), Math.max(3, z));
+    const [rx, ry, rw, rh] = state.result.corner.rect;
+    ctx.fillStyle = "rgba(208,42,18,0.22)";
+    ctx.fillRect(rx * z, ry * z, rw * z, rh * z);
+    ctx.strokeStyle = "#d02a12";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(rx * z + 0.5, ry * z + 0.5, rw * z - 1, rh * z - 1);
   }
 }
 
