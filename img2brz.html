@@ -149,7 +149,7 @@ kbd{font-family:var(--mono); background:#fff; border:1px solid var(--line); padd
     <div class="panel">
       <h2>Size</h2>
       <div class="row">
-        <label for="wStuds">Width <span class="hint">studs across</span></label>
+        <label for="wStuds">Width <span class="hint">studs across, resizes the text</span></label>
         <input type="number" id="wStuds" min="0.2" step="0.2" value="20">
       </div>
       <div class="row">
@@ -161,8 +161,11 @@ kbd{font-family:var(--mono); background:#fff; border:1px solid var(--line); padd
         <input type="checkbox" id="lockAspect" checked>
       </div>
       <div class="row">
-        <label for="pps">Pixels per stud <span class="hint">5 is one 0.2 micro per pixel</span></label>
-        <input type="number" id="pps" min="0.5" max="40" step="0.5" value="5">
+        <label for="pps">Pixels per stud <span class="hint">lower it to resample; 5 is a 1x pixel</span></label>
+        <span style="display:flex; gap:6px">
+          <input type="number" id="pps" min="0.05" max="200" step="0.5" value="5" style="width:76px">
+          <button class="ghost" id="ppsReset" title="Back to the image's own resolution">Reset</button>
+        </span>
       </div>
       <div class="row">
         <label for="smooth">Smooth when shrinking</label>
@@ -190,7 +193,7 @@ kbd{font-family:var(--mono); background:#fff; border:1px solid var(--line); padd
         <dt>Text bricks</dt><dd id="sBricks">-</dd>
         <dt>Characters</dt><dd id="sChars">-</dd>
         <dt>Fullest chunk</dt><dd id="sMax">-</dd>
-        <dt>Sideways anchors</dt><dd id="sSide">-</dd>
+        <dt>Stepped anchors</dt><dd id="sSide">-</dd>
       </dl>
       <div id="msg"></div>
       <div style="margin-top:12px"><button class="primary" id="save" disabled>Save .brz</button></div>
@@ -254,7 +257,14 @@ kbd{font-family:var(--mono); background:#fff; border:1px solid var(--line); padd
           <input type="number" id="limit" min="100" max="10000" step="100" value="10000">
         </div>
         <div class="row">
-          <label for="rightAxis">Sideways step goes <span class="hint">only used by the counter above</span></label>
+          <label for="stepMode">Crowded anchors step <span class="hint">down needs no axis guess</span></label>
+          <select id="stepMode" style="width:130px">
+            <option value="right" selected>Right along the row</option>
+            <option value="down">Down the column</option>
+          </select>
+        </div>
+        <div class="row">
+          <label>Sideways step goes <span class="hint">flip if stepped chunks land wrong</span></label>
           <span class="seg" role="group" aria-label="Sideways axis">
             <button id="axPlus" aria-pressed="true">+X</button>
             <button id="axMinus" aria-pressed="false">-X</button>
@@ -266,7 +276,8 @@ kbd{font-family:var(--mono); background:#fff; border:1px solid var(--line); padd
 </main>
 
 <footer>
-  <p>Anchors sit at the left edge of the row their text starts on, so both offsets stay near zero. When one row needs more than one component, the extra anchors step sideways along the row and carry an X offset to pull their text back to the left edge. If those chunks land in the wrong place in game, flip the sideways axis and save again.</p>
+  <p>Width and height set how big the picture is drawn, not how many pixels it has: they change the text size and leave the resolution alone. Pixels per stud is the resampling control, and Reset puts it back to one output pixel per source pixel at the current width.</p>
+  <p>Anchors sit at the left edge of the row their text starts on, so both offsets stay near zero. When one row needs more than one component, or the rows sit closer together than the 2cm micros do, the extra anchors step along the row and carry an X offset to pull their text back to the left edge. If those chunks land in the wrong place in game, flip the sideways axis and save again.</p>
 </footer>
 
 <script>
@@ -320,7 +331,7 @@ function encode(cells, rowEnd, w, h, limit, short) {
       throw new Error(
         "A single row needs more characters than one component holds. " +
         "At " + tagLen + " characters per colour tag the widest workable image is " +
-        (limit - worst) + " pixels; this one is " + w + "."
+        (limit - worst) + " pixels; this one is " + w + ". Lower pixels per stud to resample it smaller."
       );
     }
     ch = { startRow: row, startCol: col, endRow: row, endCol: col, parts: [], len: 0, colour: null };
@@ -368,27 +379,26 @@ function encode(cells, rowEnd, w, h, limit, short) {
    In-plane coordinates: u runs right along the text, v runs up. The brick
    faces are on world X (u) and Z (v); the whole image shares one Y. */
 function planAnchors(chunks, opts) {
-  const { w, h, px, rightSign, baseX, baseY, planeY } = opts;
-  const u0 = rightSign > 0 ? 0 : -w * px;   // keeps every world coordinate >= 0
-  const v0 = h * px;                        // bottom row of the image lands on z = 0
+  const { w, h, px, rightSign, baseX, baseY, planeY, stepMode } = opts;
+  const down = stepMode === "down";
+  const u0 = rightSign > 0 ? 0 : -w * px;
+  const v0 = h * px;
   const taken = new Set();
   const out = [];
-  let sideways = 0;
+  let stepped = 0;
 
   for (const c of chunks) {
-    let col = 0, x = 0, z = 0;
+    let k = 0, x = 0, z = 0;
     for (;;) {
-      const u = u0 + col * px + MICRO_HALF;   // centre, from the cell's left edge
-      const v = v0 - c.startRow * px - MICRO_HALF;
+      const u = u0 + (down ? 0 : k * px) + MICRO_HALF;   // centre, from the cell's left edge
+      const v = v0 - (c.startRow + (down ? k : 0)) * px - MICRO_HALF;
       x = Math.round(rightSign > 0 ? u : -u);
       z = Math.round(v);
-      const key = x + "," + z;
-      if (!taken.has(key) && !occupied(taken, x, z)) break;
-      col++;
-      if (col > w + 64) throw new Error("Could not find a free cell for an anchor micro.");
+      if (!taken.has(x + "," + z) && !occupied(taken, x, z)) break;
+      if (++k > w + h + 64) throw new Error("Could not find a free cell for an anchor micro.");
     }
     taken.add(x + "," + z);
-    if (col > 0) sideways++;
+    if (k > 0) stepped++;
 
     // where the text has to start, and where this brick's top left corner is
     const uText = u0, vText = v0 - c.startRow * px;
@@ -403,10 +413,19 @@ function planAnchors(chunks, opts) {
         Z: 0,
       },
       chunk: c,
-      col,
+      step: k,
     });
   }
-  return { anchors: out, sideways };
+
+  /* Nudge the whole grid back into positive coordinates if stepping pushed it
+     out. Moving every brick moves the image with it, since each offset is
+     measured from its own brick. */
+  let minX = Infinity, minZ = Infinity;
+  for (const a of out) { minX = Math.min(minX, a.position[0]); minZ = Math.min(minZ, a.position[2]); }
+  const dx = Math.max(0, MICRO_HALF - minX), dz = Math.max(0, MICRO_HALF - minZ);
+  if (dx || dz) for (const a of out) { a.position[0] += dx; a.position[2] += dz; }
+
+  return { anchors: out, stepped };
 }
 
 /* Micros are 2cm cubes, so two of them clash whenever their centres are
@@ -531,15 +550,16 @@ function convert(data, w, h, o) {
   const scale = px / 2;                      // 2cm is the 1x pixel these settings were tuned at
   const { cells, rowEnd } = readCells(data, w, h, o.alphaThreshold, o.short);
   const chunks = encode(cells, rowEnd, w, h, o.limit, o.short);
-  const { anchors, sideways } = planAnchors(chunks, {
+  const { anchors, stepped } = planAnchors(chunks, {
     w, h, px,
     rightSign: o.rightSign,
+    stepMode: o.stepMode,
     baseX: o.baseX,
-    baseY: o.baseY * scale,
+    baseY: o.baseY * scale,   // the calibration nudge scales with the text
     planeY: 0,
   });
   const built = buildSave(anchors, Object.assign({ scale }, o));
-  return { chunks, anchors, sideways, px, scale, save: built.save, write: built.write };
+  return { chunks, anchors, stepped, px, scale, save: built.save, write: built.write };
 }
 
 if (typeof module !== "undefined") {
@@ -552,15 +572,34 @@ const $ = id => document.getElementById(id);
 const state = {
   bitmap: null, name: "image", data: null, w: 0, h: 0,
   result: null, zoom: 1, mode: "pixels", rightSign: 1, error: null,
+  pps: 5,          // pixels per stud, the only thing that sets resolution
+  resW: 0, resH: 0 // the resolution those settings currently ask for
 };
+
+/* Width and height in studs resize the drawn text and leave the resolution
+   alone, so they move pixels-per-stud instead. Only pixels-per-stud (and the
+   reset next to it) resample the image. */
+function studs() {
+  return { w: Math.max(0.01, +$("wStuds").value || 1), h: Math.max(0.01, +$("hStuds").value || 1) };
+}
+function setPps(v) {
+  state.pps = Math.min(200, Math.max(0.05, v));
+  $("pps").value = +state.pps.toFixed(4);
+}
+function resFromPps() {
+  const s = studs();
+  state.resW = Math.max(1, Math.round(s.w * state.pps));
+  state.resH = Math.max(1, Math.round(s.h * state.pps));
+}
 
 function opts() {
   return {
-    pixelsPerStud: Math.max(0.5, +$("pps").value || 5),
+    pixelsPerStud: state.pps,
     alphaThreshold: +$("alpha").value,
     short: $("hex4").checked,
     limit: Math.max(100, +$("limit").value || 10000),
     rightSign: state.rightSign,
+    stepMode: $("stepMode").value,
     baseX: +$("baseX").value || 0,
     baseY: +$("baseY").value || 0,
     lineHeight: +$("lineHeight").value || 1.59375,
@@ -585,9 +624,11 @@ function loadFile(file) {
     $("drop").style.display = "none";
     $("stage").classList.add("on");
     $("charPanel").style.display = "block";
-    const studs = 20;
-    $("wStuds").value = studs;
-    $("hStuds").value = +(studs * bm.height / bm.width).toFixed(1);
+    const wide = 20;
+    $("wStuds").value = wide;
+    $("hStuds").value = +(wide * bm.height / bm.width).toFixed(2);
+    state.resW = bm.width; state.resH = bm.height;
+    setPps(bm.width / wide);
     state.zoom = 1;
     run();
   }).catch(() => setMessage("That file did not decode as an image.", "bad"));
@@ -633,8 +674,7 @@ function run() {
 function doRun() {
   if (!state.bitmap) return;
   const o = opts();
-  const w = Math.max(1, Math.round((+$("wStuds").value || 1) * o.pixelsPerStud));
-  const h = Math.max(1, Math.round((+$("hStuds").value || 1) * o.pixelsPerStud));
+  const w = Math.max(1, state.resW), h = Math.max(1, state.resH);
   if (w * h > 6e6) { setMessage("That is over six million pixels. Shrink it before converting.", "bad"); return; }
 
   const c = document.createElement("canvas");
@@ -650,9 +690,11 @@ function doRun() {
   try {
     state.result = convert(img.data, w, h, o);
     state.error = null;
-    setMessage(state.result.sideways
-      ? state.result.sideways + " anchor" + (state.result.sideways > 1 ? "s" : "") +
-        " had to step sideways. If those parts of the image land wrong in game, flip the sideways axis under Calibration and save again."
+    const n = state.result.stepped, mode = $("stepMode").value;
+    setMessage(n && mode === "right"
+      ? n + " of " + state.result.chunks.length + " anchors had to step sideways. If those parts of the " +
+        "image land wrong in game, flip the sideways axis under Calibration, or switch stepping to down " +
+        "the column, which needs no axis guess."
       : "", "warn");
   } catch (err) {
     state.result = null; state.error = err;
@@ -673,7 +715,7 @@ function stats() {
   $("sBricks").textContent = r.chunks.length.toLocaleString();
   $("sChars").textContent = total.toLocaleString();
   $("sMax").textContent = max.toLocaleString() + " / " + o.limit.toLocaleString();
-  $("sSide").textContent = r.sideways;
+  $("sSide").textContent = r.stepped;
   $("save").disabled = false;
 }
 function fmt(v) { return (Math.round(v * 100) / 100).toString(); }
@@ -728,8 +770,10 @@ function paint() {
   }
   ctx.globalAlpha = 1;
   ctx.fillStyle = "#a8560f";
+  const down = $("stepMode").value === "down";
   for (const a of state.result.anchors) {
-    ctx.fillRect(a.col * z, a.chunk.startRow * z, Math.max(2, z), Math.max(2, z));
+    const mx = down ? 0 : a.step, my = a.chunk.startRow + (down ? a.step : 0);
+    ctx.fillRect(mx * z, my * z, Math.max(2, z), Math.max(2, z));
   }
 }
 
@@ -779,29 +823,39 @@ function setAxis(s) {
 
 /* ---- aspect lock */
 let lastEdited = "w";
+const aspect = () => state.bitmap ? state.bitmap.width / state.bitmap.height : 1;
+
 $("wStuds").addEventListener("input", () => {
   lastEdited = "w";
-  if ($("lockAspect").checked && state.bitmap) {
-    $("hStuds").value = +((+$("wStuds").value) * state.bitmap.height / state.bitmap.width).toFixed(2);
-  }
+  if ($("lockAspect").checked && state.bitmap) $("hStuds").value = +(studs().w / aspect()).toFixed(2);
+  setPps(state.resW / studs().w);   // same pixels, drawn bigger or smaller
+  resFromPps();
   run();
 });
 $("hStuds").addEventListener("input", () => {
   lastEdited = "h";
-  if ($("lockAspect").checked && state.bitmap) {
-    $("wStuds").value = +((+$("hStuds").value) * state.bitmap.width / state.bitmap.height).toFixed(2);
-  }
+  if ($("lockAspect").checked && state.bitmap) $("wStuds").value = +(studs().h * aspect()).toFixed(2);
+  setPps(state.resH / studs().h);
+  resFromPps();
   run();
 });
 $("lockAspect").addEventListener("change", () => {
-  if ($("lockAspect").checked && state.bitmap) {
-    if (lastEdited === "w") $("hStuds").value = +((+$("wStuds").value) * state.bitmap.height / state.bitmap.width).toFixed(2);
-    else $("wStuds").value = +((+$("hStuds").value) * state.bitmap.width / state.bitmap.height).toFixed(2);
-    run();
-  }
+  if (!$("lockAspect").checked || !state.bitmap) return;
+  if (lastEdited === "w") $("hStuds").value = +(studs().w / aspect()).toFixed(2);
+  else $("wStuds").value = +(studs().h * aspect()).toFixed(2);
+  setPps(lastEdited === "w" ? state.resW / studs().w : state.resH / studs().h);
+  resFromPps();
+  run();
+});
+$("pps").addEventListener("input", () => { setPps(+$("pps").value || 5); resFromPps(); run(); });
+$("ppsReset").addEventListener("click", () => {
+  if (!state.bitmap) return;
+  setPps(state.bitmap.width / studs().w);   // one output pixel per source pixel
+  resFromPps();
+  run();
 });
 $("alpha").addEventListener("input", () => { $("alphaOut").textContent = $("alpha").value; run(); });
-["pps", "smooth", "hex4", "limit", "baseX", "baseY", "lineHeight", "lineOffset", "kerning",
+["smooth", "hex4", "limit", "stepMode", "baseX", "baseY", "lineHeight", "lineOffset", "kerning",
  "material", "slider", "font", "showAnchors", "prefab"].forEach(id => {
   $(id).addEventListener("input", run);
   $(id).addEventListener("change", run);
