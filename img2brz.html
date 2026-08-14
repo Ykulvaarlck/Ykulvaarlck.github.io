@@ -31,6 +31,8 @@ header{
 }
 h1{font-family:var(--disp); font-weight:700; font-size:22px; margin:0; letter-spacing:-.02em}
 h1 span{color:var(--accent)}
+.brand{display:flex; flex-direction:column; gap:1px}
+.ver{font-size:10px; letter-spacing:.14em; color:var(--muted)}
 header p{margin:0; color:var(--muted); max-width:62ch}
 main{display:grid; grid-template-columns:minmax(0,1fr) 380px; gap:22px; padding:22px; align-items:start}
 @media (max-width:940px){ main{grid-template-columns:minmax(0,1fr)} }
@@ -103,7 +105,10 @@ kbd{font-family:var(--mono); background:#fff; border:1px solid var(--line); padd
 </head>
 <body>
 <header>
-  <h1>img2<span>brz</span></h1>
+  <span class="brand">
+    <h1>img2<span>brz</span></h1>
+    <span class="ver" id="ver"></span>
+  </span>
   <p>Drop an image. Out comes a Brickadia clipboard prefab that draws it as text components.</p>
 </header>
 
@@ -503,6 +508,7 @@ function encode(cells, rowEnd, w, h, limit, short) {
 }
 
 /* Text right runs along world -X, up along world +Z. */
+const VERSION = "1.4.1";
 const RIGHT_X = -1;
 
 /* The client that wrote the reference clipboards. Cosmetic, but brs-js's
@@ -717,7 +723,7 @@ function buildSave(anchors, opts) {
   });
 
   const save = {
-    description: name || "img2brz",
+    description: "made with img2brz v" + VERSION,
     brick_assets: ["PB_DefaultMicroBrick"],
     bricks,
   };
@@ -1122,6 +1128,8 @@ $("save").addEventListener("click", () => {
     setMessage("Writing the save failed: " + err.message, "bad");
   }
 });
+
+$("ver").textContent = "v" + VERSION;
 
 window.addEventListener("load", () => {
   if (!writer()) setMessage("brs-js did not load from the CDN, so saving will not work. Reload with a connection.", "bad");
