@@ -198,6 +198,7 @@ kbd{font-family:var(--mono); background:#fff; border:1px solid var(--line); padd
         <dt id="sSideLabel">Bricks outside picture boundary</dt><dd id="sSide">-</dd>
       </dl>
       <div id="msg"></div>
+      <div id="msgScale"></div>
       <div style="margin-top:12px"><button class="primary" id="save" disabled>Save .brz</button></div>
     </div>
 
@@ -560,7 +561,7 @@ function encode(cells, rowEnd, w, h, limit, short) {
 }
 
 /* Text right runs along world -X, up along world +Z. */
-const VERSION = "1.4.10";
+const VERSION = "1.4.11";
 const RIGHT_X = -1;
 
 /* The client that wrote the reference clipboards. Cosmetic, but brs-js's
@@ -988,7 +989,7 @@ $("clear").addEventListener("click", () => {
   $("stage").classList.remove("on");
   $("drop").style.display = "flex";
   $("save").disabled = true;
-  setMessage("", "");
+  setMessage("", ""); note("msgScale", "");
   ["sRes", "sStuds", "sBricks", "sChars", "sTags", "sSide"].forEach(id => $(id).textContent = "-");
   showStrays(false);
 });
@@ -1038,11 +1039,12 @@ function stats() {
   $("sRes").textContent = state.w + " x " + state.h + " px";
   $("sStuds").textContent = fmt(state.w / o.pixelsPerStud) + " x " + fmt(state.h / o.pixelsPerStud) + " studs";
   if (!r) { ["sBricks", "sChars", "sTags", "sSide"].forEach(id => $(id).textContent = "-");
-    showStrays(false); $("save").disabled = true; return; }
+    showStrays(false); note("msgScale", ""); $("save").disabled = true; return; }
   const total = r.chunks.reduce((a, c) => a + c.len, 0);
   $("sBricks").textContent = r.chunks.length.toLocaleString();
   $("sChars").textContent = total.toLocaleString();
   $("sTags").textContent = r.runs.toLocaleString();
+  checkTextSize(r, o);
   $("sSide").textContent = r.outside;
   showStrays(r.outside > 0);
   $("save").disabled = false;
@@ -1054,11 +1056,24 @@ function showStrays(on) {
   $("sSide").style.display = d; $("sSideLabel").style.display = d;
 }
 
-function setMessage(text, kind) {
-  const box = $("msg");
+function setMessage(text, kind) { note("msg", text, kind); }
+function note(id, text, kind) {
+  const box = $(id);
   if (!text) { box.innerHTML = ""; return; }
   box.innerHTML = '<div class="note ' + (kind || "") + '"></div>';
   box.firstChild.textContent = text;
+}
+
+/* Under a tenth of a centimetre the game draws the text fine, but deleting a
+   brick and undoing it leaves the display broken, so say so. */
+const MIN_TEXT_CM = 0.1;
+function checkTextSize(r, o) {
+  const size = o.lineHeight * r.scale;
+  note("msgScale", size < MIN_TEXT_CM
+    ? "Text size is " + (Math.round(size * 10000) / 10000) + "cm, under the " + MIN_TEXT_CM +
+      "cm the game handles reliably. It draws correctly, but deleting a brick and undoing that " +
+      "breaks the display. Lower pixels per stud, or make the picture bigger."
+    : "", "warn");
 }
 
 /* ---- preview */
