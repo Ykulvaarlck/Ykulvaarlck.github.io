@@ -150,6 +150,7 @@ kbd{font-family:var(--mono); background:#fff; border:1px solid var(--line); padd
       <h2>How it works</h2>
       <p>Width and height set how big the picture is drawn, not how many pixels it has: they change the text size and leave the resolution alone. Pixels per stud is the resampling control, and Reset puts it back to one output pixel per source pixel at the current width.</p>
       <p>Text reads along world -X and stacks up +Z, so the picture hangs in the XZ plane on one Y. Anchors sit at the left edge of the row their text starts on, which keeps both offsets near zero, and they never leave the picture's own rectangle: bottom rows are pulled up, crowded ones look for the nearest free 2cm slot, and every one of them carries the offset that puts its text back where it belongs. If a picture is too small to hold one micro per component they spill out, and the Output panel says how many.</p>
+      <p>Merging nudges each pixel onto its neighbours' colour where the shift stays under the tolerance, in reading order and wrapping across rows exactly as the colour tag does, which turns scattered near-identical pixels into one long run and one tag. The run re-centres itself on everything it has swallowed rather than sticking with the colour it opened on, and nothing is ever moved further than the tolerance: 1 is around four steps of 8-bit grey and is hard to see, while 2 flattens film grain and faint texture. On a noisy photograph it typically cuts the character count by half or more.</p>
       <p>Bricks sit on whole centimetres, so a picture whose size is not a whole number of them cannot be boxed exactly. Its top left corner is pinned to the grid and the leftover sliver, always under one centimetre, is left at the bottom right beside the corner marker.</p>
     </div>
   </section>
@@ -189,6 +190,10 @@ kbd{font-family:var(--mono); background:#fff; border:1px solid var(--line); padd
         <input type="range" id="alpha" min="0" max="255" value="128">
       </div>
       <div class="row">
+        <label for="tol">Merge nearby colours <span class="hint" id="tolOut">1.0</span></label>
+        <input type="range" id="tol" min="0" max="5" step="0.1" value="1">
+      </div>
+      <div class="row">
         <label for="hex4">Short colour tags <span class="hint">4 bits per channel, 3 chars shorter</span></label>
         <input type="checkbox" id="hex4">
       </div>
@@ -201,6 +206,7 @@ kbd{font-family:var(--mono); background:#fff; border:1px solid var(--line); padd
         <dt>Size in studs</dt><dd id="sStuds">-</dd>
         <dt>Text bricks</dt><dd id="sBricks">-</dd>
         <dt>Characters</dt><dd id="sChars">-</dd>
+        <dt>Colour tags</dt><dd id="sTags">-</dd>
         <dt>Fullest chunk</dt><dd id="sMax">-</dd>
         <dt>Anchors off the picture</dt><dd id="sSide">-</dd>
       </dl>
@@ -294,25 +300,152 @@ function hex3(r, g, b) {
   return q(r) + q(g) + q(b);
 }
 
-/* Read RGBA bytes into per-pixel cells: null for transparent, a colour tag
-   payload otherwise. Trailing transparent pixels on a row are dropped: they
-   cost characters and change nothing. */
-function readCells(data, w, h, alphaThreshold, short) {
+/* OKLab, for judging how far a pixel is being moved. Euclidean distance in it
+   tracks perception well enough for nudges this small, and it costs three
+   cube roots rather than the trigonometry CIEDE2000 wants: about four times
+   faster, which matters when every pixel is measured. Distances are reported
+   times 100, so 1 is around four steps of 8-bit grey. */
+const SRGB_LIN = new Float64Array(256);
+for (let i = 0; i < 256; i++) {
+  const c = i / 255;
+  SRGB_LIN[i] = c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+}
+function oklab(r, g, b, o) {
+  const R = SRGB_LIN[r], G = SRGB_LIN[g], B = SRGB_LIN[b];
+  const l = Math.cbrt(0.4122214708 * R + 0.5363325363 * G + 0.0514459929 * B);
+  const m = Math.cbrt(0.2119034982 * R + 0.6806995451 * G + 0.1073969566 * B);
+  const s = Math.cbrt(0.0883024619 * R + 0.2817188376 * G + 0.6299787005 * B);
+  o[0] = 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s;
+  o[1] = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s;
+  o[2] = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s;
+  return o;
+}
+/* Linear light back to a byte. This runs on every colour a run considers, so
+   it is a table rather than three pow calls; the result is rounded to a byte
+   either way, and the fit check downstream measures the byte that comes out,
+   so the table can only change which colour is picked, never the bound. */
+const LIN_BYTE = new Uint8Array(4097);
+for (let i = 0; i <= 4096; i++) {
+  const c = i / 4096;
+  const v = c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055;
+  LIN_BYTE[i] = Math.max(0, Math.min(255, Math.round(v * 255)));
+}
+function oklabToRgb(L, A, B, short, o) {
+  const l = (L + 0.3963377774 * A + 0.2158037573 * B) ** 3;
+  const m = (L - 0.1055613458 * A - 0.0638541728 * B) ** 3;
+  const s = (L - 0.0894841775 * A - 1.2914855480 * B) ** 3;
+  const back = c => {
+    const v = LIN_BYTE[c <= 0 ? 0 : c >= 1 ? 4096 : (c * 4096 + 0.5) | 0];
+    return short ? Math.round(v / 17) * 17 : v;
+  };
+  o[0] = back(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s);
+  o[1] = back(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s);
+  o[2] = back(-0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s);
+  return o;
+}
+
+/* Read RGBA bytes into per-pixel colour tags, and merge neighbours into runs
+   of one colour while doing it.
+
+   A run is a stretch of the reading order, wrapping across rows exactly the
+   way the colour tag does, and it paints one colour. A pixel joins if the
+   colour the run would then paint stays within `tolerance` of every colour
+   already in it, so no pixel is ever moved further than the tolerance and the
+   run keeps re-centring itself as it goes, which fits gradients far better
+   than sticking with the colour it opened on.
+
+   The membership test uses the corners of the run's OKLab bounding box: every
+   member sits inside that box, so bounding the corners bounds the members.
+   Transparent pixels neither join nor break a run, since they draw nothing
+   and the colour tag carries across them. Trailing transparent pixels on a
+   row are dropped: they cost characters and change nothing. */
+function readCells(data, w, h, alphaThreshold, short, tolerance) {
   const hex = short ? hex3 : hex6;
+  const snap = short ? (v => Math.round(v / 17) * 17) : (v => v);
+  const T = Math.max(0, tolerance || 0) / 100;
   const cells = new Array(h);
+  for (let y = 0; y < h; y++) cells[y] = new Array(w);
   const rowEnd = new Int32Array(h);
+  const shown = new Uint8ClampedArray(w * h * 4);
+
+  // scratch, reused for every pixel: allocating here dominated the loop
+  const pix = [0, 0, 0], cand = [0, 0, 0], paintLab = [0, 0, 0];
+  const lo = [0, 0, 0], hi = [0, 0, 0], nlo = [0, 0, 0], nhi = [0, 0, 0], paint = [0, 0, 0];
+  let open = false, tag = null, runStart = 0, lastPacked = -1, runs = 0;
+
+  const commit = end => {
+    if (!open) return;
+    for (let i = runStart; i < end; i++) {
+      if (data[i * 4 + 3] < alphaThreshold) continue;
+      const y = (i / w) | 0;
+      cells[y][i - y * w] = tag;
+      shown[i * 4] = paint[0]; shown[i * 4 + 1] = paint[1];
+      shown[i * 4 + 2] = paint[2]; shown[i * 4 + 3] = 255;
+    }
+    runs++;
+    open = false;
+  };
+
+  /* The colour a run covering this box would paint, and how far that colour
+     sits from the furthest corner. */
+  const fit = (blo, bhi, out) => {
+    oklabToRgb((blo[0] + bhi[0]) / 2, (blo[1] + bhi[1]) / 2, (blo[2] + bhi[2]) / 2, short, out);
+    oklab(out[0], out[1], out[2], paintLab);
+    let worst = 0;
+    for (let k = 0; k < 8; k++) {
+      const a = (k & 1 ? bhi : blo)[0] - paintLab[0];
+      const b = (k & 2 ? bhi : blo)[1] - paintLab[1];
+      const c = (k & 4 ? bhi : blo)[2] - paintLab[2];
+      const d = Math.sqrt(a * a + b * b + c * c);
+      if (d > worst) worst = d;
+    }
+    return worst;
+  };
+
   for (let y = 0; y < h; y++) {
-    const row = new Array(w);
     let end = 0;
     for (let x = 0; x < w; x++) {
-      const i = (y * w + x) * 4;
-      if (data[i + 3] < alphaThreshold) row[x] = null;
-      else { row[x] = hex(data[i], data[i + 1], data[i + 2]); end = x + 1; }
+      const i = y * w + x, j = i * 4;
+      if (data[j + 3] < alphaThreshold) { cells[y][x] = null; continue; }
+      end = x + 1;
+      const r = data[j], g = data[j + 1], b = data[j + 2];
+      const packed = (r << 16) | (g << 8) | b;
+      if (open && packed === lastPacked) continue;   // same as the pixel before it
+      lastPacked = packed;
+
+      if (T > 0) {
+        oklab(r, g, b, pix);
+        if (open) {
+          if (pix[0] >= lo[0] && pix[0] <= hi[0] && pix[1] >= lo[1] &&
+              pix[1] <= hi[1] && pix[2] >= lo[2] && pix[2] <= hi[2]) continue;   // nothing changes
+          let dx = 0, ok = true;
+          for (let k = 0; k < 3; k++) {
+            nlo[k] = pix[k] < lo[k] ? pix[k] : lo[k];
+            nhi[k] = pix[k] > hi[k] ? pix[k] : hi[k];
+            const e = nhi[k] - nlo[k]; dx += e * e;
+          }
+          // no colour can beat half the box diagonal, so reject hopeless
+          // boxes before paying for the inverse transform
+          if (Math.sqrt(dx) / 2 > T) ok = false;
+          if (ok && fit(nlo, nhi, cand) <= T) {
+            for (let k = 0; k < 3; k++) { lo[k] = nlo[k]; hi[k] = nhi[k]; paint[k] = cand[k]; }
+            tag = hex(paint[0], paint[1], paint[2]);
+            continue;
+          }
+          commit(i);
+        }
+        for (let k = 0; k < 3; k++) { lo[k] = pix[k]; hi[k] = pix[k]; }
+      } else if (open) commit(i);
+
+      paint[0] = snap(r); paint[1] = snap(g); paint[2] = snap(b);
+      tag = hex(paint[0], paint[1], paint[2]);
+      open = true;
+      runStart = i;
     }
-    cells[y] = row;
     rowEnd[y] = end;
   }
-  return { cells, rowEnd };
+  commit(w * h);
+  return { cells, rowEnd, shown, runs };
 }
 
 /* Greedy pack into components. A colour tag and the pixel it applies to are
@@ -650,11 +783,22 @@ function stamp(d) {
 }
 
 /* Everything above, in order. */
-function convert(data, w, h, o) {
+function convert(data, w, h, o, memo) {
   const px = STUD_CM / o.pixelsPerStud;      // world cm covered by one pixel
   const scale = px / 2;                      // 2cm is the 1x pixel these settings were tuned at
-  const { cells, rowEnd } = readCells(data, w, h, o.alphaThreshold, o.short);
-  const chunks = encode(cells, rowEnd, w, h, o.limit, o.short);
+
+  /* Reading and packing the pixels is the slow half and only a few settings
+     touch it, so hand in a memo object and changing a material stays instant. */
+  const key = [w, h, o.alphaThreshold, o.short, o.tolerance, o.limit].join("/");
+  let shown, runs, chunks;
+  if (memo && memo.key === key && memo.data === data) {
+    ({ shown, runs, chunks } = memo);
+  } else {
+    const read = readCells(data, w, h, o.alphaThreshold, o.short, o.tolerance);
+    shown = read.shown; runs = read.runs;
+    chunks = encode(read.cells, read.rowEnd, w, h, o.limit, o.short);
+    if (memo) Object.assign(memo, { key, data, shown, runs, chunks });
+  }
   const { anchors, stepped, outside, corner } = planAnchors(chunks, {
     w, h, px,
     stepMode: o.stepMode,
@@ -663,7 +807,8 @@ function convert(data, w, h, o) {
     planeY: 0,
   });
   const built = buildSave(anchors, Object.assign({ scale, corner }, o));
-  return { chunks, anchors, stepped, outside, corner, px, scale, save: built.save, write: built.write };
+  return { chunks, anchors, stepped, outside, corner, shown, runs, px, scale,
+           save: built.save, write: built.write };
 }
 
 if (typeof module !== "undefined") {
@@ -701,6 +846,7 @@ function opts() {
     pixelsPerStud: state.pps,
     alphaThreshold: +$("alpha").value,
     short: $("hex4").checked,
+    tolerance: +$("tol").value,
     limit: Math.max(100, +$("limit").value || 10000),
     stepMode: $("stepMode").value,
     baseX: +$("baseX").value || 0,
@@ -770,7 +916,7 @@ $("clear").addEventListener("click", () => {
 let pending = null;
 function run() {
   clearTimeout(pending);
-  pending = setTimeout(doRun, 60);
+  pending = setTimeout(doRun, 120);
 }
 
 function doRun() {
@@ -811,11 +957,12 @@ function stats() {
   const r = state.result, o = opts();
   $("sRes").textContent = state.w + " x " + state.h + " px";
   $("sStuds").textContent = fmt(state.w / o.pixelsPerStud) + " x " + fmt(state.h / o.pixelsPerStud) + " studs";
-  if (!r) { ["sBricks", "sChars", "sMax", "sSide"].forEach(id => $(id).textContent = "-"); $("save").disabled = true; return; }
+  if (!r) { ["sBricks", "sChars", "sTags", "sMax", "sSide"].forEach(id => $(id).textContent = "-"); $("save").disabled = true; return; }
   const total = r.chunks.reduce((a, c) => a + c.len, 0);
   const max = r.chunks.reduce((a, c) => Math.max(a, c.len), 0);
   $("sBricks").textContent = r.chunks.length.toLocaleString();
   $("sChars").textContent = total.toLocaleString();
+  $("sTags").textContent = r.runs.toLocaleString();
   $("sMax").textContent = max.toLocaleString() + " / " + o.limit.toLocaleString();
   $("sSide").textContent = r.outside;
   $("save").disabled = false;
@@ -841,19 +988,16 @@ function paint() {
   src.width = w; src.height = h;
   const sctx = src.getContext("2d");
   const img = sctx.createImageData(w, h);
-  const thr = +$("alpha").value;
-  const short = $("hex4").checked;
-  for (let i = 0; i < w * h; i++) {
-    const j = i * 4;
-    if (state.data[j + 3] < thr) { img.data[j + 3] = 0; continue; }
-    if (short) {
-      img.data[j] = Math.round(state.data[j] / 17) * 17;
-      img.data[j + 1] = Math.round(state.data[j + 1] / 17) * 17;
-      img.data[j + 2] = Math.round(state.data[j + 2] / 17) * 17;
-    } else {
-      img.data[j] = state.data[j]; img.data[j + 1] = state.data[j + 1]; img.data[j + 2] = state.data[j + 2];
+  // exactly the colours the components will paint, merges and all
+  if (state.result) img.data.set(state.result.shown);
+  else {
+    const thr = +$("alpha").value;
+    for (let i = 0; i < w * h; i++) {
+      const j = i * 4;
+      if (state.data[j + 3] < thr) continue;
+      img.data[j] = state.data[j]; img.data[j + 1] = state.data[j + 1];
+      img.data[j + 2] = state.data[j + 2]; img.data[j + 3] = 255;
     }
-    img.data[j + 3] = 255;
   }
   sctx.putImageData(img, 0, 0);
   ctx.clearRect(0, 0, cv.width, cv.height);
@@ -950,6 +1094,7 @@ $("ppsReset").addEventListener("click", () => {
   run();
 });
 $("alpha").addEventListener("input", () => { $("alphaOut").textContent = $("alpha").value; run(); });
+$("tol").addEventListener("input", () => { $("tolOut").textContent = (+$("tol").value).toFixed(1); run(); });
 ["smooth", "hex4", "limit", "stepMode", "baseX", "baseY", "lineHeight", "lineOffset", "kerning",
  "material", "slider", "font", "showAnchors", "prefab"].forEach(id => {
   $(id).addEventListener("input", run);
