@@ -138,7 +138,6 @@ kbd{font-family:var(--mono); background:#fff; border:1px solid var(--line); padd
         <div class="legend" id="legend" hidden>
           <span><i class="swatch" style="background:#0f7d74"></i>chunk boundary</span>
           <span><i class="swatch" style="background:#a8560f"></i>anchor micro</span>
-          <span><i class="swatch" style="background:#d02a12"></i>red brick</span>
         </div>
       </div>
     </div>
@@ -495,7 +494,7 @@ function encode(cells, rowEnd, w, h, limit, short) {
 }
 
 /* Text right runs along world -X, up along world +Z. */
-const VERSION = "1.4.6";
+const VERSION = "1.4.7";
 const RIGHT_X = -1;
 
 /* The client that wrote the reference clipboards. Cosmetic, but brs-js's
@@ -594,8 +593,6 @@ function planAnchors(chunks, opts) {
     corner = {
       position: [(x0 + x1) / 2, planeY, (z0 + z1) / 2],
       size: [(x1 - x0) / 2, MICRO_HALF, (z1 - z0) / 2],
-      // in image pixels: left edge, top edge, width, height
-      rect: [(-x1 - u0) / px, (v0 - z1) / px, (x1 - x0) / px, (z1 - z0) / px],
     };
   }
 
@@ -723,7 +720,7 @@ function buildSave(anchors, opts) {
     size: corner.size,
     position: corner.position,
     direction: 4,
-    rotation: 1,
+    rotation: 0,   // unrotated, so its extents are world X/Y/Z as measured
     collision: { player: false, weapon: false, interaction: false, tool: false, physics: false },
     visibility: !!visibleAnchors,
     material_index: 0,
@@ -1040,14 +1037,6 @@ function paint() {
   ctx.fillStyle = "#a8560f";
   for (const a of state.result.anchors) {
     ctx.fillRect(a.cell[0] * z - 1, a.cell[1] * z - 1, Math.max(2, z), Math.max(2, z));
-  }
-  if (state.result.corner) {
-    const [rx, ry, rw, rh] = state.result.corner.rect;
-    ctx.fillStyle = "rgba(208,42,18,0.22)";
-    ctx.fillRect(rx * z, ry * z, rw * z, rh * z);
-    ctx.strokeStyle = "#d02a12";
-    ctx.lineWidth = 1;
-    ctx.strokeRect(rx * z + 0.5, ry * z + 0.5, rw * z - 1, rh * z - 1);
   }
 }
 
