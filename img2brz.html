@@ -193,7 +193,7 @@ kbd{font-family:var(--mono); background:#fff; border:1px solid var(--line); padd
         <dt>Text bricks</dt><dd id="sBricks">-</dd>
         <dt>Characters</dt><dd id="sChars">-</dd>
         <dt>Fullest chunk</dt><dd id="sMax">-</dd>
-        <dt>Stepped anchors</dt><dd id="sSide">-</dd>
+        <dt>Anchors off the picture</dt><dd id="sSide">-</dd>
       </dl>
       <div id="msg"></div>
       <div style="margin-top:12px"><button class="primary" id="save" disabled>Save .brz</button></div>
@@ -257,18 +257,11 @@ kbd{font-family:var(--mono); background:#fff; border:1px solid var(--line); padd
           <input type="number" id="limit" min="100" max="10000" step="100" value="10000">
         </div>
         <div class="row">
-          <label for="stepMode">Crowded anchors step <span class="hint">down needs no axis guess</span></label>
+          <label for="stepMode">Crowded anchors step <span class="hint">which way they look for room</span></label>
           <select id="stepMode" style="width:130px">
             <option value="right" selected>Right along the row</option>
             <option value="down">Down the column</option>
           </select>
-        </div>
-        <div class="row">
-          <label>Sideways step goes <span class="hint">flip if stepped chunks land wrong</span></label>
-          <span class="seg" role="group" aria-label="Sideways axis">
-            <button id="axPlus" aria-pressed="true">+X</button>
-            <button id="axMinus" aria-pressed="false">-X</button>
-          </span>
         </div>
       </details>
     </div>
@@ -277,7 +270,7 @@ kbd{font-family:var(--mono); background:#fff; border:1px solid var(--line); padd
 
 <footer>
   <p>Width and height set how big the picture is drawn, not how many pixels it has: they change the text size and leave the resolution alone. Pixels per stud is the resampling control, and Reset puts it back to one output pixel per source pixel at the current width.</p>
-  <p>Anchors sit at the left edge of the row their text starts on, so both offsets stay near zero. When one row needs more than one component, or the rows sit closer together than the 2cm micros do, the extra anchors step along the row and carry an X offset to pull their text back to the left edge. If those chunks land in the wrong place in game, flip the sideways axis and save again.</p>
+  <p>Text reads along world -X and stacks up +Z, so the picture hangs in the XZ plane on one Y. Anchors sit at the left edge of the row their text starts on, which keeps both offsets near zero, and they never leave the picture's own rectangle: bottom rows are pulled up, crowded ones look for the nearest free 2cm slot, and every one of them carries the offset that puts its text back where it belongs. If a picture is too small to hold one micro per component they spill out, and the count above says how many.</p>
 </footer>
 
 <script>
@@ -371,38 +364,52 @@ function encode(cells, rowEnd, w, h, limit, short) {
   return chunks;
 }
 
+/* Text right runs along world -X, up along world +Z. */
+const RIGHT_X = -1;
+
 /* One anchor micro per component. It wants to sit exactly where that
    component's text starts drawing: the left edge of its first row, which
-   makes both offsets zero. If that cell is taken it steps sideways along the
-   row and pays for it with an X offset.
+   makes both offsets zero. If that cell is taken it looks for the nearest
+   free one, and it never leaves the picture's own rectangle, so the bottom
+   rows do not hang a micro out below the image. Wherever it ends up, its
+   offset is measured from there, so the text still lands on the pixel it
+   belongs to.
 
-   In-plane coordinates: u runs right along the text, v runs up. The brick
-   faces are on world X (u) and Z (v); the whole image shares one Y. */
+   In-plane coordinates: u runs right along the text, v runs up. */
 function planAnchors(chunks, opts) {
-  const { w, h, px, rightSign, baseX, baseY, planeY, stepMode } = opts;
-  const down = stepMode === "down";
-  const u0 = rightSign > 0 ? 0 : -w * px;
-  const v0 = h * px;
+  const { w, h, px, baseX, baseY, planeY, stepMode } = opts;
+  const u0 = -w * px, v0 = h * px;
+
+  // a micro is 2cm across, so its centre has to keep one cm clear of each edge
+  const uLo = u0 + MICRO_HALF, uHi = u0 + w * px - MICRO_HALF;
+  const vLo = v0 - h * px + MICRO_HALF, vHi = v0 - MICRO_HALF;
+  const xLo = -uHi, xHi = -uLo;                       // world X of the centre
+  const box = {
+    xMin: Math.ceil(xLo - 1e-9), xMax: Math.floor(xHi + 1e-9),
+    zMin: Math.ceil(vLo - 1e-9), zMax: Math.floor(vHi + 1e-9),
+  };
+  const roomy = box.xMin <= box.xMax && box.zMin <= box.zMax;
+
+  // right is -X, down is -Z; stepping prefers one of them and falls back to the other
+  const along = stepMode === "down" ? { x: 0, z: -1 } : { x: -1, z: 0 };
+  const across = stepMode === "down" ? { x: -1, z: 0 } : { x: 0, z: -1 };
+
   const taken = new Set();
   const out = [];
-  let stepped = 0;
+  let stepped = 0, outside = 0;
 
   for (const c of chunks) {
-    let k = 0, x = 0, z = 0;
-    for (;;) {
-      const u = u0 + (down ? 0 : k * px) + MICRO_HALF;   // centre, from the cell's left edge
-      const v = v0 - (c.startRow + (down ? k : 0)) * px - MICRO_HALF;
-      x = Math.round(rightSign > 0 ? u : -u);
-      z = Math.round(v);
-      if (!taken.has(x + "," + z) && !occupied(taken, x, z)) break;
-      if (++k > w + h + 64) throw new Error("Could not find a free cell for an anchor micro.");
-    }
+    const xWant = Math.round(-(u0 + MICRO_HALF));
+    const zWant = Math.round(v0 - c.startRow * px - MICRO_HALF);
+    const spot = findSpot(taken, xWant, zWant, roomy ? box : null, along, across);
+    const { x, z } = spot;
     taken.add(x + "," + z);
-    if (k > 0) stepped++;
+    if (spot.moved) stepped++;
+    if (x < xLo - 1e-9 || x > xHi + 1e-9 || z < vLo - 1e-9 || z > vHi + 1e-9) outside++;
 
     // where the text has to start, and where this brick's top left corner is
     const uText = u0, vText = v0 - c.startRow * px;
-    const uBrick = rightSign > 0 ? x - MICRO_HALF : -x - MICRO_HALF;
+    const uBrick = -x - MICRO_HALF;
     const vBrick = z + MICRO_HALF;
 
     out.push({
@@ -413,11 +420,12 @@ function planAnchors(chunks, opts) {
         Z: 0,
       },
       chunk: c,
-      step: k,
+      moved: spot.moved,
+      cell: [(-x - u0) / px, (v0 - z) / px],   // where it sits in image pixels
     });
   }
 
-  /* Nudge the whole grid back into positive coordinates if stepping pushed it
+  /* Nudge the whole grid back into positive coordinates if anything slipped
      out. Moving every brick moves the image with it, since each offset is
      measured from its own brick. */
   let minX = Infinity, minZ = Infinity;
@@ -425,19 +433,48 @@ function planAnchors(chunks, opts) {
   const dx = Math.max(0, MICRO_HALF - minX), dz = Math.max(0, MICRO_HALF - minZ);
   if (dx || dz) for (const a of out) { a.position[0] += dx; a.position[2] += dz; }
 
-  return { anchors: out, stepped };
+  return { anchors: out, stepped, outside };
+}
+
+/* Nearest free cell to (x, z): the spot itself, then out along the preferred
+   axis in both directions, then a row across, and so on. Cells outside `box`
+   are skipped while there is any hope of staying inside it. */
+function findSpot(taken, x, z, box, along, across) {
+  if (box) {
+    x = Math.min(box.xMax, Math.max(box.xMin, x));
+    z = Math.min(box.zMax, Math.max(box.zMin, z));
+    const spanA = Math.abs(along.x) ? box.xMax - box.xMin : box.zMax - box.zMin;
+    const spanB = Math.abs(across.x) ? box.xMax - box.xMin : box.zMax - box.zMin;
+    for (let b = 0; b <= spanB; b++) {
+      for (const bs of b === 0 ? [0] : [b, -b]) {
+        for (let a = 0; a <= spanA; a++) {
+          for (const as of a === 0 ? [0] : [a, -a]) {
+            const cx = x + along.x * as + across.x * bs;
+            const cz = z + along.z * as + across.z * bs;
+            if (cx < box.xMin || cx > box.xMax || cz < box.zMin || cz > box.zMax) continue;
+            if (free(taken, cx, cz)) return { x: cx, z: cz, moved: as !== 0 || bs !== 0 };
+          }
+        }
+      }
+    }
+  }
+  // the picture is too small or too crowded to hold them all, so spill out of it
+  for (let a = 0; ; a++) {
+    const cx = x + along.x * a, cz = z + along.z * a;
+    if (free(taken, cx, cz)) return { x: cx, z: cz, moved: a !== 0 };
+    if (a > 1e5) throw new Error("Could not find a free cell for an anchor micro.");
+  }
 }
 
 /* Micros are 2cm cubes, so two of them clash whenever their centres are
    within 2cm on both in-plane axes, not just when they share a cell. */
-function occupied(taken, x, z) {
+function free(taken, x, z) {
   for (let dx = -1; dx <= 1; dx++) {
     for (let dz = -1; dz <= 1; dz++) {
-      if (dx === 0 && dz === 0) continue;
-      if (taken.has((x + dx) + "," + (z + dz))) return true;
+      if (taken.has((x + dx) + "," + (z + dz))) return false;
     }
   }
-  return false;
+  return true;
 }
 
 function round4(v) { return Math.round(v * 1e6) / 1e6; }   // trims float noise, keeps f32 precision
@@ -550,20 +587,19 @@ function convert(data, w, h, o) {
   const scale = px / 2;                      // 2cm is the 1x pixel these settings were tuned at
   const { cells, rowEnd } = readCells(data, w, h, o.alphaThreshold, o.short);
   const chunks = encode(cells, rowEnd, w, h, o.limit, o.short);
-  const { anchors, stepped } = planAnchors(chunks, {
+  const { anchors, stepped, outside } = planAnchors(chunks, {
     w, h, px,
-    rightSign: o.rightSign,
     stepMode: o.stepMode,
     baseX: o.baseX,
     baseY: o.baseY * scale,   // the calibration nudge scales with the text
     planeY: 0,
   });
   const built = buildSave(anchors, Object.assign({ scale }, o));
-  return { chunks, anchors, stepped, px, scale, save: built.save, write: built.write };
+  return { chunks, anchors, stepped, outside, px, scale, save: built.save, write: built.write };
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { convert, encode, readCells, planAnchors, buildSave, EM, BLOCK, BR };
+  module.exports = { convert, encode, readCells, planAnchors, buildSave, EM, BLOCK, BR, RIGHT_X };
 }
 // ===== CORE END =====
 
@@ -571,7 +607,7 @@ if (typeof module !== "undefined") {
 const $ = id => document.getElementById(id);
 const state = {
   bitmap: null, name: "image", data: null, w: 0, h: 0,
-  result: null, zoom: 1, mode: "pixels", rightSign: 1, error: null,
+  result: null, zoom: 1, mode: "pixels", error: null,
   pps: 5,          // pixels per stud, the only thing that sets resolution
   resW: 0, resH: 0 // the resolution those settings currently ask for
 };
@@ -598,7 +634,6 @@ function opts() {
     alphaThreshold: +$("alpha").value,
     short: $("hex4").checked,
     limit: Math.max(100, +$("limit").value || 10000),
-    rightSign: state.rightSign,
     stepMode: $("stepMode").value,
     baseX: +$("baseX").value || 0,
     baseY: +$("baseY").value || 0,
@@ -690,11 +725,11 @@ function doRun() {
   try {
     state.result = convert(img.data, w, h, o);
     state.error = null;
-    const n = state.result.stepped, mode = $("stepMode").value;
-    setMessage(n && mode === "right"
-      ? n + " of " + state.result.chunks.length + " anchors had to step sideways. If those parts of the " +
-        "image land wrong in game, flip the sideways axis under Calibration, or switch stepping to down " +
-        "the column, which needs no axis guess."
+    const n = state.result.outside;
+    setMessage(n
+      ? n + " of " + state.result.anchors.length + " anchor micros could not fit inside the picture and " +
+        "stick out past its edge. The text still lands correctly; only the invisible micros are outside. " +
+        "Raise pixels per stud, or make the picture bigger, to give them room."
       : "", "warn");
   } catch (err) {
     state.result = null; state.error = err;
@@ -715,7 +750,7 @@ function stats() {
   $("sBricks").textContent = r.chunks.length.toLocaleString();
   $("sChars").textContent = total.toLocaleString();
   $("sMax").textContent = max.toLocaleString() + " / " + o.limit.toLocaleString();
-  $("sSide").textContent = r.stepped;
+  $("sSide").textContent = r.outside;
   $("save").disabled = false;
 }
 function fmt(v) { return (Math.round(v * 100) / 100).toString(); }
@@ -770,10 +805,8 @@ function paint() {
   }
   ctx.globalAlpha = 1;
   ctx.fillStyle = "#a8560f";
-  const down = $("stepMode").value === "down";
   for (const a of state.result.anchors) {
-    const mx = down ? 0 : a.step, my = a.chunk.startRow + (down ? a.step : 0);
-    ctx.fillRect(mx * z, my * z, Math.max(2, z), Math.max(2, z));
+    ctx.fillRect(a.cell[0] * z - 1, a.cell[1] * z - 1, Math.max(2, z), Math.max(2, z));
   }
 }
 
@@ -809,16 +842,6 @@ function showChunk(i) {
   $("chunkInfo").textContent =
     c.len.toLocaleString() + " chars, starts at row " + c.startRow + " col " + c.startCol +
     ", brick at " + a.position.join(", ") + ", offset " + a.offset.X + " / " + a.offset.Y;
-}
-
-/* ---- axis toggle */
-$("axPlus").addEventListener("click", () => setAxis(1));
-$("axMinus").addEventListener("click", () => setAxis(-1));
-function setAxis(s) {
-  state.rightSign = s;
-  $("axPlus").setAttribute("aria-pressed", s > 0);
-  $("axMinus").setAttribute("aria-pressed", s < 0);
-  run();
 }
 
 /* ---- aspect lock */
