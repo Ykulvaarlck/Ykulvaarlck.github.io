@@ -560,7 +560,7 @@ function encode(cells, rowEnd, w, h, limit, short) {
 }
 
 /* Text right runs along world -X, up along world +Z. */
-const VERSION = "1.4.8";
+const VERSION = "1.4.9";
 const RIGHT_X = -1;
 
 /* The client that wrote the reference clipboards. Cosmetic, but brs-js's
@@ -1163,8 +1163,33 @@ $("ppsReset").addEventListener("click", () => {
   showStuds();
   run();
 });
-$("alpha").addEventListener("input", () => { $("alphaOut").textContent = $("alpha").value; run(); });
-$("tol").addEventListener("input", () => { $("tolOut").textContent = (+$("tol").value).toFixed(1); run(); });
+const showAlpha = () => { $("alphaOut").textContent = $("alpha").value; run(); };
+const showTol = () => { $("tolOut").textContent = (+$("tol").value).toFixed(1); run(); };
+$("alpha").addEventListener("input", showAlpha);
+$("tol").addEventListener("input", showTol);
+
+/* Wheel over a slider nudges it by `grain`, holding shift for ten of those.
+   Values land on the grain's own grid, except at the very ends, which stay
+   reachable. The listener has to be non-passive to keep the page from
+   scrolling under it. */
+function wheelable(id, after, grain) {
+  const el = $(id);
+  const g = grain || +el.step || 1;
+  el.addEventListener("wheel", e => {
+    e.preventDefault();
+    const min = +el.min, max = +el.max, v = +el.value, n = e.shiftKey ? 10 : 1;
+    // step to the nth grid point in that direction, so an off-grid value
+    // lands on the grid rather than staying off it
+    const at = v / g;
+    const raw = e.deltaY < 0 ? (Math.floor(at + 1e-9) + n) * g : (Math.ceil(at - 1e-9) - n) * g;
+    const next = +Math.min(max, Math.max(min, raw)).toFixed(6);
+    if (next === v) return;
+    el.value = next;
+    after();
+  }, { passive: false });
+}
+wheelable("alpha", showAlpha, 16);
+wheelable("tol", showTol);
 ["smooth", "hex4", "limit", "stepMode", "baseX", "baseY", "lineHeight", "lineOffset", "kerning",
  "material", "slider", "font", "showAnchors"].forEach(id => {
   $(id).addEventListener("input", run);
