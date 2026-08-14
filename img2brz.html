@@ -177,9 +177,23 @@ kbd{font-family:var(--mono); background:#fff; border:1px solid var(--line); padd
         <label for="alpha">Transparent below alpha <span class="hint" id="alphaOut">128</span></label>
         <input type="range" id="alpha" min="0" max="255" value="128">
       </div>
-      <div class="row">
+      <div class="row" id="rowTol">
         <label for="tol">Merge nearby colors <span class="hint" id="tolOut">1.0</span></label>
         <input type="range" id="tol" min="0" max="5" step="0.1" value="1">
+      </div>
+
+      <!-- TEMPORARY: comparing merge strategies. Remove this block, the
+           mergePelt function once one algorithm wins. -->
+      <div class="row" id="rowAlgo">
+        <label for="algo">Merge algorithm <span class="hint">temporary</span></label>
+        <select id="algo" style="width:130px">
+          <option value="greedy" selected>Greedy, max error</option>
+          <option value="pelt">PELT, least squares</option>
+        </select>
+      </div>
+      <div class="row" id="rowLam">
+        <label for="lam">Run penalty <span class="hint" id="lamOut">100</span></label>
+        <input type="range" id="lam" min="0" max="100" step="1" value="60">
       </div>
       <div class="row">
         <label for="hex4">Short color tags <span class="hint">4 bits per channel, 3 chars shorter</span></label>
@@ -195,6 +209,7 @@ kbd{font-family:var(--mono); background:#fff; border:1px solid var(--line); padd
         <dt>Text bricks</dt><dd id="sBricks">-</dd>
         <dt>Characters</dt><dd id="sChars">-</dd>
         <dt>Color tags</dt><dd id="sTags">-</dd>
+        <dt>RMSE / max dE</dt><dd id="sErr">-</dd>
         <dt id="sSideLabel">Bricks outside picture boundary</dt><dd id="sSide">-</dd>
       </dl>
       <div id="msg"></div>
@@ -433,37 +448,100 @@ function oklabToRgb(L, A, B, short, o, labOut) {
    Two runs that paint the same color share an index when they are adjacent,
    which is the only case where it changes what the encoder emits, since any
    run in between resets the tag anyway. */
-function readCells(data, w, h, alphaThreshold, short, tolerance) {
+/* Shared by both merge algorithms: turns a stretch of the reading order into
+   one painted color, records what the tag was, and keeps the error tally. */
+function makePainter(data, w, alphaThreshold, short, cells, palette, shown) {
   const hex = short ? hex3 : hex6;
-  const T = Math.max(0, tolerance || 0) / 100;
+  const src = [0, 0, 0], plab = [0, 0, 0];
+  let sumSq = 0, worst = 0, seen = 0;
+  return {
+    // from and to are raw pixel indices; transparent ones are skipped
+    paint(from, to, r, g, b) {
+      const tag = hex(r, g, b);
+      let idx = palette.length - 1;
+      if (idx < 0 || palette[idx] !== tag) { idx = palette.length; palette.push(tag); }
+      oklab(r, g, b, plab);
+      for (let i = from; i < to; i++) {
+        if (data[i * 4 + 3] < alphaThreshold) continue;
+        cells[i] = idx;
+        shown[i * 4] = r; shown[i * 4 + 1] = g; shown[i * 4 + 2] = b; shown[i * 4 + 3] = 255;
+        oklab(data[i * 4], data[i * 4 + 1], data[i * 4 + 2], src);
+        const a = src[0] - plab[0], b2 = src[1] - plab[1], c = src[2] - plab[2];
+        const e = a * a + b2 * b2 + c * c;
+        sumSq += e; if (e > worst) worst = e; seen++;
+      }
+    },
+    stats() {
+      return { rmse: Math.sqrt(sumSq / Math.max(1, seen)) * 100, maxErr: Math.sqrt(worst) * 100 };
+    },
+  };
+}
+
+/* Read RGBA bytes into per-pixel color tags, merging neighbours into runs of
+   one color while doing it.
+
+   A run is a stretch of the reading order, wrapping across rows exactly the
+   way the color tag does, and it paints one color. Transparent pixels neither
+   join nor break a run, since they draw nothing and the tag carries across
+   them. Trailing transparent pixels on a row are dropped: they cost
+   characters and change nothing.
+
+   Pixels come back as indices into a palette of tag strings, in one flat
+   typed array. Two runs that paint the same color share an index when they
+   are adjacent, which is the only case where it changes what the encoder
+   emits, since any run in between resets the tag anyway. */
+function readCells(data, w, h, o) {
+  const { alphaThreshold, short, algorithm } = o;
   const cells = new Int32Array(w * h).fill(-1);   // -1 is transparent
   const palette = [];
   const rowEnd = new Int32Array(h);
   const shown = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) {
+    let end = 0;
+    for (let x = 0; x < w; x++) if (data[(y * w + x) * 4 + 3] >= alphaThreshold) end = x + 1;
+    rowEnd[y] = end;
+  }
+  const painter = makePainter(data, w, alphaThreshold, short, cells, palette, shown);
+  const runs = algorithm === "pelt"
+    ? mergePelt(data, w, h, o, painter)
+    : mergeGreedy(data, w, h, o, painter);
+  return Object.assign({ cells, palette, rowEnd, shown, runs }, painter.stats());
+}
+
+/* Greedy: grow a run until the color it would paint no longer sits within the
+   tolerance of every color already in it, so no pixel is ever moved further
+   than the tolerance. The run re-picks its color as it goes, which fits
+   gradients far better than sticking with the one it opened on.
+
+   The membership test uses the corners of the run's OKLab bounding box: every
+   member sits inside that box, so bounding the corners bounds the members.
+   That is a worst-case rule on where runs break; the color a run paints is
+   its average, which minimises the squared error of its members. */
+function mergeGreedy(data, w, h, o, painter) {
+  const { alphaThreshold, short, tolerance } = o;
+  const T = Math.max(0, tolerance || 0) / 100;
 
   // scratch, reused for every pixel: allocating here dominated the loop
-  const pix = [0, 0, 0], cand = [0, 0, 0], paintLab = [0, 0, 0];
+  const pix = [0, 0, 0], cand = [0, 0, 0], paintLab = [0, 0, 0], last = [0, 0, 0];
   const lo = [0, 0, 0], hi = [0, 0, 0], nlo = [0, 0, 0], nhi = [0, 0, 0], paint = [0, 0, 0];
-  let open = false, tag = null, runStart = 0, lastPacked = -1, runs = 0;
+  const mid = [0, 0, 0];
+  let sumL = 0, sumA = 0, sumB = 0, count = 0;
+  let open = false, runStart = 0, lastPacked = -1, runs = 0;
 
   const commit = end => {
     if (!open) return;
-    let idx = palette.length - 1;
-    if (idx < 0 || palette[idx] !== tag) { idx = palette.length; palette.push(tag); }
-    for (let i = runStart; i < end; i++) {
-      if (data[i * 4 + 3] < alphaThreshold) continue;
-      cells[i] = idx;
-      shown[i * 4] = paint[0]; shown[i * 4 + 1] = paint[1];
-      shown[i * 4 + 2] = paint[2]; shown[i * 4 + 3] = 255;
-    }
+    painter.paint(runStart, end, paint[0], paint[1], paint[2]);
     runs++;
     open = false;
   };
 
   /* The color a run covering this box would paint, and how far that color
-     sits from the furthest corner. */
-  const fit = (blo, bhi, out) => {
-    oklabToRgb((blo[0] + bhi[0]) / 2, (blo[1] + bhi[1]) / 2, (blo[2] + bhi[2]) / 2, short, out, paintLab);
+     sits from the furthest corner. The candidate is the average of the
+     members, which is what minimises their squared error; the corner check
+     still bounds every member by the tolerance. */
+  const fit = (blo, bhi, out, mL, mA, mB, n) => {
+    mid[0] = mL / n; mid[1] = mA / n; mid[2] = mB / n;
+    oklabToRgb(mid[0], mid[1], mid[2], short, out, paintLab);
     let worst = 0;
     for (let k = 0; k < 8; k++) {
       const a = (k & 1 ? bhi : blo)[0] - paintLab[0];
@@ -476,21 +554,25 @@ function readCells(data, w, h, alphaThreshold, short, tolerance) {
   };
 
   for (let y = 0; y < h; y++) {
-    let end = 0;
     for (let x = 0; x < w; x++) {
       const i = y * w + x, j = i * 4;
-      if (data[j + 3] < alphaThreshold) continue;   // already -1
-      end = x + 1;
+      if (data[j + 3] < alphaThreshold) continue;   // cells already reads -1
       const r = data[j], g = data[j + 1], b = data[j + 2];
       const packed = (r << 16) | (g << 8) | b;
-      if (open && packed === lastPacked) continue;   // same as the pixel before it
+      if (open && packed === lastPacked) {
+        // identical to the pixel before it, so the box cannot move, but the
+        // average still has to count it
+        sumL += last[0]; sumA += last[1]; sumB += last[2]; count++;
+        continue;
+      }
       lastPacked = packed;
 
       if (T > 0) {
         oklab(r, g, b, pix);
+        last[0] = pix[0]; last[1] = pix[1]; last[2] = pix[2];
         if (open) {
-          if (pix[0] >= lo[0] && pix[0] <= hi[0] && pix[1] >= lo[1] &&
-              pix[1] <= hi[1] && pix[2] >= lo[2] && pix[2] <= hi[2]) continue;   // nothing changes
+          // no fast path for a pixel already inside the box: it still moves
+          // the average, so the color has to be re-picked and re-checked
           let dx = 0, ok = true;
           for (let k = 0; k < 3; k++) {
             nlo[k] = pix[k] < lo[k] ? pix[k] : lo[k];
@@ -500,26 +582,112 @@ function readCells(data, w, h, alphaThreshold, short, tolerance) {
           // no color can beat half the box diagonal, so reject hopeless
           // boxes before paying for the inverse transform
           if (Math.sqrt(dx) / 2 > T) ok = false;
-          if (ok && fit(nlo, nhi, cand) <= T) {
+          if (ok && fit(nlo, nhi, cand, sumL + pix[0], sumA + pix[1], sumB + pix[2], count + 1) <= T) {
             for (let k = 0; k < 3; k++) { lo[k] = nlo[k]; hi[k] = nhi[k]; paint[k] = cand[k]; }
-            tag = hex(paint[0], paint[1], paint[2]);
+            sumL += pix[0]; sumA += pix[1]; sumB += pix[2]; count++;
             continue;
           }
           commit(i);
         }
         for (let k = 0; k < 3; k++) { lo[k] = pix[k]; hi[k] = pix[k]; }
+        sumL = pix[0]; sumA = pix[1]; sumB = pix[2]; count = 1;
       } else if (open) commit(i);
 
       if (short) snap4(r, g, b, paint);
       else { paint[0] = r; paint[1] = g; paint[2] = b; }
-      tag = hex(paint[0], paint[1], paint[2]);
       open = true;
       runStart = i;
     }
-    rowEnd[y] = end;
   }
   commit(w * h);
-  return { cells, palette, rowEnd, shown, runs };
+  return runs;
+}
+
+/* PELT: exact least-squares segmentation of the reading order, trading total
+   squared error against one penalty per run. Segment cost comes from prefix
+   sums, so any candidate split is O(1):
+
+     SSE(s,t) = sum|p|^2 - |sum p|^2 / n
+
+   Candidates that can never beat the current best are pruned, which keeps it
+   near linear on real pictures. There is no bound on how far one pixel may
+   move, unlike the greedy rule; the penalty only controls the total. */
+const PELT_MAX_CANDIDATES = 4096;
+function mergePelt(data, w, h, o, painter) {
+  const { alphaThreshold, short, lambda } = o;
+  const total = w * h;
+
+  // gather the opaque pixels and their prefix sums in one pass
+  let n = 0;
+  for (let i = 0; i < total; i++) if (data[i * 4 + 3] >= alphaThreshold) n++;
+  if (!n) return 0;
+  const at = new Int32Array(n);
+  const pL = new Float64Array(n + 1), pA = new Float64Array(n + 1);
+  const pB = new Float64Array(n + 1), pQ = new Float64Array(n + 1);
+  const lab = [0, 0, 0];
+  let k = 0;
+  for (let i = 0; i < total; i++) {
+    if (data[i * 4 + 3] < alphaThreshold) continue;
+    oklab(data[i * 4], data[i * 4 + 1], data[i * 4 + 2], lab);
+    at[k] = i;
+    pL[k + 1] = pL[k] + lab[0];
+    pA[k + 1] = pA[k] + lab[1];
+    pB[k + 1] = pB[k] + lab[2];
+    pQ[k + 1] = pQ[k] + lab[0] * lab[0] + lab[1] * lab[1] + lab[2] * lab[2];
+    k++;
+  }
+  const cost = (s, t) => {
+    const m = t - s;
+    const dl = pL[t] - pL[s], da = pA[t] - pA[s], db = pB[t] - pB[s];
+    const v = (pQ[t] - pQ[s]) - (dl * dl + da * da + db * db) / m;
+    return v > 0 ? v : 0;      // clamp the float dust on a constant run
+  };
+
+  // lambda is quoted in the same units as the sliders, so square and rescale
+  const pen = Math.max(0, lambda) / 1e4;
+  const F = new Float64Array(n + 1), back = new Int32Array(n + 1);
+  const cands = new Int32Array(PELT_MAX_CANDIDATES + 1);
+  let nc = 1; cands[0] = 0;
+  let capped = 0;
+
+  for (let t = 1; t <= n; t++) {
+    let best = Infinity, bestS = 0;
+    for (let c = 0; c < nc; c++) {
+      const s = cands[c];
+      const v = F[s] + cost(s, t) + pen;
+      if (v < best) { best = v; bestS = s; }
+    }
+    F[t] = best; back[t] = bestS;
+    let keep = 0;
+    for (let c = 0; c < nc; c++) {
+      const s = cands[c];
+      if (F[s] + cost(s, t) <= best) cands[keep++] = s;   // K is 0 for squared error
+    }
+    if (keep >= PELT_MAX_CANDIDATES) {                    // safety valve
+      cands.copyWithin(0, keep - PELT_MAX_CANDIDATES + 1, keep);
+      keep = PELT_MAX_CANDIDATES - 1;
+      capped++;
+    }
+    cands[keep++] = t;
+    nc = keep;
+  }
+  if (capped) console.warn("PELT candidate cap hit on " + capped + " of " + n + " positions");
+
+  // walk the splits back, then paint each segment
+  const cuts = [];
+  for (let t = n; t > 0; t = back[t]) cuts.push(t);
+  cuts.push(0);
+  cuts.reverse();
+  // each segment paints its average, which minimises the squared error of
+  // its members; the nearest representable color to that average is then
+  // what oklabToRgb picks
+  const out = [0, 0, 0];
+  for (let c = 0; c + 1 < cuts.length; c++) {
+    const s = cuts[c], t = cuts[c + 1], m = t - s;
+    oklabToRgb((pL[t] - pL[s]) / m, (pA[t] - pA[s]) / m, (pB[t] - pB[s]) / m, short, out, null);
+    painter.paint(at[s], t < n ? at[t] : total, out[0], out[1], out[2]);
+  }
+  return cuts.length - 1;
 }
 
 /* Greedy pack into components. A color tag and the pixel it applies to are
@@ -883,15 +1051,18 @@ function convert(data, w, h, o, memo) {
 
   /* Reading and packing the pixels is the slow half and only a few settings
      touch it, so hand in a memo object and changing a material stays instant. */
-  const key = [w, h, o.alphaThreshold, o.short, o.tolerance, o.limit].join("/");
-  let shown, tags, chunks;
+  // every setting the pixel stage reads has to appear here, or flipping one
+  // silently hands back the previous result
+  const key = [w, h, o.alphaThreshold, o.short, o.tolerance, o.limit,
+               o.algorithm, o.lambda].join("/");
+  let shown, tags, chunks, rmse, maxErr, runs;
   if (memo && memo.key === key && memo.data === data) {
-    ({ shown, tags, chunks } = memo);
+    ({ shown, tags, chunks, rmse, maxErr, runs } = memo);
   } else {
-    const read = readCells(data, w, h, o.alphaThreshold, o.short, o.tolerance);
-    shown = read.shown;
+    const read = readCells(data, w, h, o);
+    shown = read.shown; rmse = read.rmse; maxErr = read.maxErr; runs = read.runs;
     ({ chunks, tags } = encode(read.cells, read.palette, read.rowEnd, w, h, o.limit, o.short));
-    if (memo) Object.assign(memo, { key, data, shown, tags, chunks });
+    if (memo) Object.assign(memo, { key, data, shown, tags, chunks, rmse, maxErr, runs });
   }
   const { anchors, stepped, outside, corner } = planAnchors(chunks, {
     w, h, px,
@@ -901,8 +1072,8 @@ function convert(data, w, h, o, memo) {
     planeY: 0,
   });
   const built = buildSave(anchors, Object.assign({ scale, corner }, o));
-  return { chunks, anchors, stepped, outside, corner, shown, tags, px, scale,
-           save: built.save, write: built.write };
+  return { chunks, anchors, stepped, outside, corner, shown, tags, rmse, maxErr, runs,
+           px, scale, save: built.save, write: built.write };
 }
 
 if (typeof module !== "undefined") {
@@ -949,6 +1120,8 @@ function opts() {
     alphaThreshold: +$("alpha").value,
     short: $("hex4").checked,
     tolerance: +$("tol").value,
+    algorithm: $("algo").value,
+    lambda: lambdaOf(+$("lam").value),
     limit: Math.max(100, +$("limit").value || 10000),
     stepMode: $("stepMode").value,
     baseX: +$("baseX").value || 0,
@@ -1009,7 +1182,7 @@ $("clear").addEventListener("click", () => {
   $("drop").style.display = "flex";
   $("save").disabled = true;
   setMessage("", ""); note("msgScale", "");
-  ["sRes", "sStuds", "sBricks", "sChars", "sTags", "sSide"].forEach(id => $(id).textContent = "-");
+  ["sRes", "sStuds", "sBricks", "sChars", "sTags", "sErr", "sSide"].forEach(id => $(id).textContent = "-");
   showStrays(false);
 });
 
@@ -1073,12 +1246,13 @@ function stats() {
   const r = state.result, o = opts();
   $("sRes").textContent = state.w + " x " + state.h + " px";
   $("sStuds").textContent = fmt(state.w / o.pixelsPerStud) + " x " + fmt(state.h / o.pixelsPerStud) + " studs";
-  if (!r) { ["sBricks", "sChars", "sTags", "sSide"].forEach(id => $(id).textContent = "-");
+  if (!r) { ["sBricks", "sChars", "sTags", "sErr", "sSide"].forEach(id => $(id).textContent = "-");
     showStrays(false); note("msgScale", ""); $("save").disabled = true; return; }
   const total = r.chunks.reduce((a, c) => a + c.len, 0);
   $("sBricks").textContent = r.chunks.length.toLocaleString();
   $("sChars").textContent = total.toLocaleString();
   $("sTags").textContent = r.tags.toLocaleString();
+  $("sErr").textContent = r.rmse.toFixed(2) + " / " + r.maxErr.toFixed(2);
   checkTextSize(r, o);
   $("sSide").textContent = r.outside;
   showStrays(r.outside > 0);
@@ -1218,9 +1392,25 @@ $("ppsReset").addEventListener("click", () => {
   showStuds();
   run();
 });
+/* The penalty spans four decades, so the slider is logarithmic. It is quoted
+   in the merge slider's units squared, per pixel per run: at 100, a new tag
+   is worth opening if it saves a hundred pixels a dE of 1. */
+const lambdaOf = t => Math.pow(10, t / 20 - 1);
+function showAlgo() {
+  const pelt = $("algo").value === "pelt";
+  $("tol").disabled = pelt;
+  $("lam").disabled = !pelt;
+  $("rowTol").style.opacity = pelt ? 0.4 : 1;
+  $("rowLam").style.opacity = pelt ? 1 : 0.4;
+  $("lamOut").textContent = (Math.round(lambdaOf(+$("lam").value) * 100) / 100).toString();
+}
 const showAlpha = () => { $("alphaOut").textContent = $("alpha").value; run(); };
 const showTol = () => { $("tolOut").textContent = (+$("tol").value).toFixed(1); run(); };
 $("alpha").addEventListener("input", showAlpha);
+$("algo").addEventListener("change", () => { showAlgo(); run(); });
+$("lam").addEventListener("input", () => { showAlgo(); run(); });
+wheelable("lam", () => { showAlgo(); run(); }, 1);
+showAlgo();
 $("tol").addEventListener("input", showTol);
 
 /* Wheel over a slider nudges it by `grain`, holding shift for ten of those.
