@@ -96,7 +96,8 @@ summary{cursor:pointer; font-family:var(--disp); font-size:11px; letter-spacing:
 }
 .legend{display:flex; gap:12px; flex-wrap:wrap; color:var(--muted); font-size:11px; margin-top:8px}
 .swatch{display:inline-block; width:10px; height:10px; vertical-align:-1px; margin-right:4px; border:1px solid #0003}
-footer{padding:0 22px 30px; color:var(--muted); max-width:80ch}
+.notes p{margin:0 0 10px; max-width:78ch; color:var(--muted)}
+.notes p:last-child{margin-bottom:0}
 kbd{font-family:var(--mono); background:#fff; border:1px solid var(--line); padding:0 4px}
 </style>
 </head>
@@ -143,6 +144,13 @@ kbd{font-family:var(--mono); background:#fff; border:1px solid var(--line); padd
         <span id="chunkInfo" style="color:var(--muted)"></span>
       </div>
       <div id="chars"></div>
+    </div>
+
+    <div class="panel notes">
+      <h2>How it works</h2>
+      <p>Width and height set how big the picture is drawn, not how many pixels it has: they change the text size and leave the resolution alone. Pixels per stud is the resampling control, and Reset puts it back to one output pixel per source pixel at the current width.</p>
+      <p>Text reads along world -X and stacks up +Z, so the picture hangs in the XZ plane on one Y. Anchors sit at the left edge of the row their text starts on, which keeps both offsets near zero, and they never leave the picture's own rectangle: bottom rows are pulled up, crowded ones look for the nearest free 2cm slot, and every one of them carries the offset that puts its text back where it belongs. If a picture is too small to hold one micro per component they spill out, and the Output panel says how many.</p>
+      <p>Bricks sit on whole centimetres, so a picture whose size is not a whole number of them cannot be boxed exactly. Its top left corner is pinned to the grid and the leftover sliver, always under one centimetre, is left at the bottom right beside the corner marker.</p>
     </div>
   </section>
 
@@ -269,11 +277,6 @@ kbd{font-family:var(--mono); background:#fff; border:1px solid var(--line); padd
   </section>
 </main>
 
-<footer>
-  <p>Width and height set how big the picture is drawn, not how many pixels it has: they change the text size and leave the resolution alone. Pixels per stud is the resampling control, and Reset puts it back to one output pixel per source pixel at the current width.</p>
-  <p>Text reads along world -X and stacks up +Z, so the picture hangs in the XZ plane on one Y. Anchors sit at the left edge of the row their text starts on, which keeps both offsets near zero, and they never leave the picture's own rectangle: bottom rows are pulled up, crowded ones look for the nearest free 2cm slot, and every one of them carries the offset that puts its text back where it belongs. If a picture is too small to hold one micro per component they spill out, and the count above says how many.</p>
-  <p>Bricks sit on whole centimetres, so a picture whose size is not a whole number of them cannot be boxed exactly. Its top left corner is pinned to the grid and the leftover sliver, always under one centimetre, is left at the bottom right beside the corner marker.</p>
-</footer>
 
 <script>
 // ===== CORE START (no DOM in here; also loaded by the node test) =====
