@@ -167,7 +167,7 @@ kbd{font-family:var(--mono); background:#fff; border:1px solid var(--line); padd
         </span>
       </div>
       <div class="row">
-        <label for="smooth">Smooth when shrinking</label>
+        <label for="smooth">Smooth resampling <span class="hint">off keeps hard pixel edges</span></label>
         <input type="checkbox" id="smooth" checked>
       </div>
     </div>
@@ -495,7 +495,7 @@ function encode(cells, rowEnd, w, h, limit, short) {
 }
 
 /* Text right runs along world -X, up along world +Z. */
-const VERSION = "1.4.5";
+const VERSION = "1.4.6";
 const RIGHT_X = -1;
 
 /* The client that wrote the reference clipboards. Cosmetic, but brs-js's
