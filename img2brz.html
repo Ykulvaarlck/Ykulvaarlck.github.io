@@ -561,7 +561,7 @@ function encode(cells, rowEnd, w, h, limit, short) {
 }
 
 /* Text right runs along world -X, up along world +Z. */
-const VERSION = "1.4.11";
+const VERSION = "1.4.12";
 const RIGHT_X = -1;
 
 /* The client that wrote the reference clipboards. Cosmetic, but brs-js's
@@ -1160,14 +1160,15 @@ $("hStuds").addEventListener("input", () => {
 }));
 $("lockAspect").addEventListener("change", () => { if (state.bitmap) { showStuds(); run(); } });
 
-$("pps").addEventListener("input", () => {
+function applyPps() {
   const v = parseFloat($("pps").value), w = studsIn("wStuds"), h = studsIn("hStuds");
   if (!Number.isFinite(v) || v <= 0 || w === null || h === null) return;
   setPps(v);
   state.resW = Math.max(1, Math.round(w * state.pps));
   state.resH = Math.max(1, Math.round(h * state.pps));
   run();
-});
+}
+$("pps").addEventListener("input", applyPps);
 $("ppsReset").addEventListener("click", () => {
   if (!state.bitmap) return;
   const w = studsIn("wStuds") || state.resW / state.pps;
@@ -1205,6 +1206,7 @@ function wheelable(id, after, grain) {
 }
 wheelable("alpha", showAlpha, 16);
 wheelable("tol", showTol);
+wheelable("pps", applyPps, 1);
 ["smooth", "hex4", "limit", "stepMode", "baseX", "baseY", "lineHeight", "lineOffset", "kerning",
  "material", "slider", "font", "showAnchors"].forEach(id => {
   $(id).addEventListener("input", run);
