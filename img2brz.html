@@ -769,7 +769,7 @@ function encode(cells, palette, rowEnd, w, h, limit, short) {
 }
 
 /* Text right runs along world -X, up along world +Z. */
-const VERSION = "1.8.0";
+const VERSION = "1.8.1";
 const RIGHT_X = -1;
 
 /* The client that wrote the reference clipboards. Cosmetic, but brs-js's
@@ -1375,9 +1375,13 @@ function paint() {
 /* A hold, not a toggle: it shows the source only while it is held. */
 {
   const btn = $("orig");
-  const hold = on => { state.showOriginal = on; paint(); };
-  btn.addEventListener("pointerdown", e => { e.preventDefault(); hold(true); });
+  const hold = on => { if (state.showOriginal === on) return; state.showOriginal = on; paint(); };
+  /* Focus it explicitly rather than swallowing the pointerdown: preventing
+     that default is what stops a button taking focus, and without focus its
+     key handlers never run and space just scrolls the page. */
+  btn.addEventListener("pointerdown", () => { btn.focus(); hold(true); });
   btn.addEventListener("keydown", e => {
+    // stops space scrolling the page and enter synthesising a click
     if (e.key === " " || e.key === "Enter") { e.preventDefault(); hold(true); }
   });
   ["pointerup", "pointercancel", "pointerleave", "keyup", "blur"]
