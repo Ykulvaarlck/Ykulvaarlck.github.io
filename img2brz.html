@@ -99,6 +99,9 @@ dl.stats dd b{font-weight:600}
 details{border-top:1px solid var(--line2); margin-top:12px; padding-top:8px}
 hr.split{border:0; border-top:1px solid var(--line2); margin:12px 0 8px}
 summary{cursor:pointer; font-family:var(--disp); font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted)}
+summary h2{display:inline; border:0; padding:0; margin:0}
+.panel details{border-top:0; margin-top:0; padding-top:0}
+.panel details[open] summary h2{display:block; margin-bottom:10px; border-bottom:1px solid var(--line2); padding-bottom:7px}
 .legend{display:flex; gap:12px; flex-wrap:wrap; color:var(--muted); font-size:11px; margin-top:8px}
 .swatch{display:inline-block; width:10px; height:10px; vertical-align:-1px; margin-right:4px; border:1px solid #0003}
 .notes p{margin:0 0 10px; max-width:78ch; color:var(--muted)}
@@ -224,8 +227,11 @@ kbd{font-family:var(--mono); background:#fff; border:1px solid var(--line); padd
         <input type="number" id="slider" min="0" max="10" step="1" value="10">
       </div>
 
+    </div>
+
+    <div class="panel">
       <details>
-        <summary>Advanced</summary>
+        <summary><h2>Advanced</h2></summary>
         <div class="row">
           <label for="algo">Merge algorithm</label>
           <select id="algo" style="width:130px">
@@ -745,7 +751,7 @@ function encode(cells, palette, rowEnd, w, h, limit, short) {
 }
 
 /* Text right runs along world -X, up along world +Z. */
-const VERSION = "1.5.1";
+const VERSION = "1.5.2";
 const RIGHT_X = -1;
 
 /* The client that wrote the reference clipboards. Cosmetic, but brs-js's
