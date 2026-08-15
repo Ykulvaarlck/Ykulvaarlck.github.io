@@ -284,16 +284,16 @@ kbd{font-family:var(--mono); background:#fff; border:1px solid var(--line); padd
           <input type="number" id="lineOffset" step="0.1" value="-6">
         </div>
         <div class="row">
+          <label for="kerning">Letter spacing <span class="hint">kerning; 0 keeps one pixel per glyph</span></label>
+          <input type="number" id="kerning" step="0.01" value="0">
+        </div>
+        <div class="row">
           <label for="baseY">Base Y offset at 1x <span class="hint">scales with pixel size</span></label>
           <input type="number" id="baseY" step="0.0001" value="-0.2297">
         </div>
         <div class="row">
           <label for="baseX">Base X offset <span class="hint">added as-is</span></label>
           <input type="number" id="baseX" step="0.01" value="0">
-        </div>
-        <div class="row">
-          <label for="kerning">Kerning</label>
-          <input type="number" id="kerning" step="0.01" value="0">
         </div>
         <div class="row">
           <label for="limit">Characters per component</label>
@@ -759,7 +759,7 @@ function encode(cells, palette, rowEnd, w, h, limit, short) {
 }
 
 /* Text right runs along world -X, up along world +Z. */
-const VERSION = "1.5.4";
+const VERSION = "1.5.5";
 const RIGHT_X = -1;
 
 /* The client that wrote the reference clipboards. Cosmetic, but brs-js's
