@@ -97,6 +97,7 @@ dl.stats dd b{font-weight:600}
 .note.warn{border-color:var(--warn); background:var(--warn-soft)}
 .note.bad{border-color:var(--bad); background:#f7dedb}
 details{border-top:1px solid var(--line2); margin-top:12px; padding-top:8px}
+hr.split{border:0; border-top:1px solid var(--line2); margin:12px 0 8px}
 summary{cursor:pointer; font-family:var(--disp); font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted)}
 .legend{display:flex; gap:12px; flex-wrap:wrap; color:var(--muted); font-size:11px; margin-top:8px}
 .swatch{display:inline-block; width:10px; height:10px; vertical-align:-1px; margin-right:4px; border:1px solid #0003}
@@ -186,10 +187,6 @@ kbd{font-family:var(--mono); background:#fff; border:1px solid var(--line); padd
         <label for="lam">Quality <span class="hint" id="lamOut">penalty 0.1</span></label>
         <input type="range" id="lam" min="0" max="100" step="1" value="100">
       </div>
-      <div class="row">
-        <label for="hex4">Short color tags <span class="hint">4 bits per channel, 3 chars shorter</span></label>
-        <input type="checkbox" id="hex4">
-      </div>
     </div>
 
     <div class="panel">
@@ -226,10 +223,6 @@ kbd{font-family:var(--mono); background:#fff; border:1px solid var(--line); padd
         <label for="slider">Material intensity</label>
         <input type="number" id="slider" min="0" max="10" step="1" value="10">
       </div>
-      <div class="row">
-        <label for="showAnchors">Leave anchor micros visible <span class="hint">for debugging</span></label>
-        <input type="checkbox" id="showAnchors">
-      </div>
 
       <details>
         <summary>Advanced</summary>
@@ -240,6 +233,23 @@ kbd{font-family:var(--mono); background:#fff; border:1px solid var(--line); padd
             <option value="pelt">PELT, least squares</option>
           </select>
         </div>
+        <div class="row">
+          <label for="hex4">Short color tags <span class="hint">4 bits per channel, usually a loss</span></label>
+          <input type="checkbox" id="hex4">
+        </div>
+        <div class="row">
+          <label for="stepMode">Crowded anchors step <span class="hint">which way they look for room</span></label>
+          <select id="stepMode" style="width:130px">
+            <option value="right" selected>Right along the row</option>
+            <option value="down">Down the column</option>
+          </select>
+        </div>
+        <div class="row">
+          <label for="showAnchors">Leave anchor micros visible <span class="hint">for debugging</span></label>
+          <input type="checkbox" id="showAnchors">
+        </div>
+
+        <hr class="split">
         <div class="row">
           <label for="font">Font asset</label>
           <input type="text" class="wide" id="font" value="GlacialIndifferencePlus">
@@ -267,13 +277,6 @@ kbd{font-family:var(--mono); background:#fff; border:1px solid var(--line); padd
         <div class="row">
           <label for="limit">Characters per component</label>
           <input type="number" id="limit" min="100" max="10000" step="100" value="10000">
-        </div>
-        <div class="row">
-          <label for="stepMode">Crowded anchors step <span class="hint">which way they look for room</span></label>
-          <select id="stepMode" style="width:130px">
-            <option value="right" selected>Right along the row</option>
-            <option value="down">Down the column</option>
-          </select>
         </div>
       </details>
     </div>
@@ -742,7 +745,7 @@ function encode(cells, palette, rowEnd, w, h, limit, short) {
 }
 
 /* Text right runs along world -X, up along world +Z. */
-const VERSION = "1.5.0";
+const VERSION = "1.5.1";
 const RIGHT_X = -1;
 
 /* The client that wrote the reference clipboards. Cosmetic, but brs-js's
