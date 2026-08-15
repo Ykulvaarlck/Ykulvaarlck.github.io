@@ -765,7 +765,7 @@ function encode(cells, palette, rowEnd, w, h, limit, short) {
 }
 
 /* Text right runs along world -X, up along world +Z. */
-const VERSION = "1.7.0";
+const VERSION = "1.7.1";
 const RIGHT_X = -1;
 
 /* The client that wrote the reference clipboards. Cosmetic, but brs-js's
@@ -1500,9 +1500,17 @@ $("tol").addEventListener("input", showTol);
 function wheelable(id, after, grain) {
   const el = $(id);
   const g = grain || +el.step || 1;
+  // an absent min or max reads as "", and +"" is 0, which would clamp every
+  // step to zero; a missing bound has to mean no bound
+  const bound = (raw, fallback) => {
+    const v = parseFloat(raw);
+    return Number.isFinite(v) ? v : fallback;
+  };
   el.addEventListener("wheel", e => {
     e.preventDefault();
-    const min = +el.min, max = +el.max, v = +el.value, n = e.shiftKey ? 10 : 1;
+    const min = bound(el.min, -Infinity), max = bound(el.max, Infinity);
+    const v = bound(el.value, min === -Infinity ? 0 : min);
+    const n = e.shiftKey ? 10 : 1;
     // step to the nth grid point in that direction, so an off-grid value
     // lands on the grid rather than staying off it
     const at = v / g;
