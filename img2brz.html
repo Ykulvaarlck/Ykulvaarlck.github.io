@@ -777,7 +777,7 @@ function encode(cells, palette, rowEnd, w, h, limit, short) {
 }
 
 /* Text right runs along world -X, up along world +Z. */
-const VERSION = "1.8.5";
+const VERSION = "1.8.6";
 const RIGHT_X = -1;
 
 /* The client that wrote the reference clipboards. Cosmetic, but brs-js's
@@ -1316,10 +1316,12 @@ function checkTextSize(r, o) {
   const size = o.lineHeight * r.scale;
   const icon = $("ppsWarn");
   icon.hidden = !(size < MIN_TEXT_CM);
+  // a title runs as wide as its longest line, so break it up by hand
   icon.title = icon.hidden ? "" :
-    "Text size is " + (Math.round(size * 10000) / 10000) + "cm, under the " + MIN_TEXT_CM +
-    "cm the game handles reliably. It draws correctly, but deleting a brick and undoing that " +
-    "breaks the display. Lower pixels per stud.";
+    "Text size is " + (Math.round(size * 10000) / 10000) + "cm, under the " +
+    MIN_TEXT_CM + "cm\nthe game handles reliably.\n\n" +
+    "It draws correctly, but deleting a brick\nand undoing that breaks the display.\n\n" +
+    "Lower pixels per stud.";
 }
 
 /* ---- preview */
