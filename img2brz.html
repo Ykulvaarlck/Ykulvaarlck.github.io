@@ -142,7 +142,7 @@ kbd{font-family:var(--mono); background:#fff; border:1px solid var(--line); padd
           <span id="zoomLabel" style="min-width:4ch;text-align:center">1x</span>
           <button class="ghost" id="zoomIn" aria-label="Zoom in">+</button>
           <button class="ghost" id="clear">Remove image</button>
-          <button class="ghost" id="orig" style="margin-left:auto" title="Hold to see the source image">Show original</button>
+          <button class="ghost" id="orig" style="margin-left:auto" title="Hold S, or this button, to see the source image"><u>S</u>how original</button>
         </div>
         <div class="canvaswrap"><canvas id="preview"></canvas></div>
         <div class="bar"><span id="fileName" style="color:var(--muted)"></span></div>
@@ -769,7 +769,7 @@ function encode(cells, palette, rowEnd, w, h, limit, short) {
 }
 
 /* Text right runs along world -X, up along world +Z. */
-const VERSION = "1.8.1";
+const VERSION = "1.8.2";
 const RIGHT_X = -1;
 
 /* The client that wrote the reference clipboards. Cosmetic, but brs-js's
@@ -1386,6 +1386,25 @@ function paint() {
   });
   ["pointerup", "pointercancel", "pointerleave", "keyup", "blur"]
     .forEach(ev => btn.addEventListener(ev, () => hold(false)));
+
+  /* S anywhere on the page does the same, so the source can be flicked in and
+     out while a slider is being dragged. Sliders and checkboxes keep working
+     as the key's target; only somewhere text is being entered swallows it. */
+  const TEXT_ENTRY = /^(text|number|search|email|url|tel|password)$/;
+  const typing = el => {
+    if (!el) return false;
+    if (el.isContentEditable) return true;
+    const tag = (el.tagName || "").toLowerCase();
+    if (tag === "textarea" || tag === "select") return true;
+    return tag === "input" && TEXT_ENTRY.test((el.type || "text").toLowerCase());
+  };
+  const isS = e => (e.key === "s" || e.key === "S") && !e.ctrlKey && !e.metaKey && !e.altKey;
+  document.addEventListener("keydown", e => {
+    if (!isS(e) || typing(e.target)) return;
+    e.preventDefault();
+    hold(true);
+  });
+  document.addEventListener("keyup", e => { if (isS(e)) hold(false); });
   // released off the button, or the window lost focus mid-hold
   window.addEventListener("pointerup", () => state.showOriginal && hold(false));
   window.addEventListener("blur", () => state.showOriginal && hold(false));
