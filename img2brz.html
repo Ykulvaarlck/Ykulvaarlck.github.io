@@ -764,7 +764,7 @@ function encode(cells, palette, rowEnd, w, h, limit, short) {
 }
 
 /* Text right runs along world -X, up along world +Z. */
-const VERSION = "1.6.5";
+const VERSION = "1.6.6";
 const RIGHT_X = -1;
 
 /* The client that wrote the reference clipboards. Cosmetic, but brs-js's
@@ -1256,7 +1256,7 @@ function doRun() {
     setMessage(n
       ? n + " of " + state.result.anchors.length + " anchor micros could not fit inside the picture and " +
         "stick out past its edge. The text still lands correctly; only the invisible micros are outside. " +
-        "Raise pixels per stud, or make the picture bigger, to give them room."
+        "Lower pixels per stud, or make the picture bigger, to give them room."
       : "", "warn");
   } catch (err) {
     state.result = null;
