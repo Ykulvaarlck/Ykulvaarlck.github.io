@@ -174,16 +174,19 @@ kbd{font-family:var(--mono); background:#fff; border:1px solid var(--line); padd
         <input type="number" id="hStuds" min="0.2" step="0.2" value="20">
       </div>
       <div class="row">
-        <label for="lockAspect">Keep aspect ratio</label>
-        <input type="checkbox" id="lockAspect" checked>
-      </div>
-      <div class="row">
         <label for="down">Downsample factor <span class="hint" id="downOut">source pixels per output pixel</span></label>
-        <input type="number" id="down" min="1" step="1" value="1">
+        <span style="display:flex; gap:6px">
+          <input type="number" id="down" min="1" step="1" value="1" style="width:76px">
+          <button class="ghost" id="downReset" title="Back to the image's own resolution">Reset</button>
+        </span>
       </div>
       <div class="row">
         <label for="pps">Pixels per stud <span class="hint">the same resampling, in studs</span></label>
         <input type="number" id="pps" min="1" step="1" value="5">
+      </div>
+      <div class="row">
+        <label for="lockAspect">Keep aspect ratio</label>
+        <input type="checkbox" id="lockAspect" checked>
       </div>
       <div class="row">
         <label for="smooth">Smooth resampling <span class="hint">off keeps hard pixel edges</span></label>
@@ -765,7 +768,7 @@ function encode(cells, palette, rowEnd, w, h, limit, short) {
 }
 
 /* Text right runs along world -X, up along world +Z. */
-const VERSION = "1.7.1";
+const VERSION = "1.7.2";
 const RIGHT_X = -1;
 
 /* The client that wrote the reference clipboards. Cosmetic, but brs-js's
@@ -1442,6 +1445,11 @@ $("down").addEventListener("input", applyFactor);
 // on blur or enter each field catches up with whatever the state settled on
 $("pps").addEventListener("change", () => { $("pps").value = +state.pps.toFixed(4); });
 $("down").addEventListener("change", showFactor);
+$("downReset").addEventListener("click", () => {
+  if (!state.bitmap) return;
+  $("down").value = 1;
+  applyFactor();
+});
 /* Both sliders run worst to best from left to right, so each one is read
    backwards from the parameter it drives. The penalty spans four decades and
    is logarithmic; it is quoted in the tolerance's units squared, per pixel
