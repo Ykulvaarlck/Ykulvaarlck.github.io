@@ -156,7 +156,7 @@ kbd{font-family:var(--mono); background:#fff; border:1px solid var(--line); padd
   <div class="panel notes">
     <h2>How it works</h2>
     <p>Width and height set how big the picture is drawn, not how many pixels it has: they change the text size and leave the resolution alone. Pixels per stud is the resampling control, and Reset puts it back to one output pixel per source pixel at the current width.</p>
-    <p>Text reads along world -X and stacks up +Z, so the picture hangs in the XZ plane on one Y. Anchors sit at the left edge of the row their text starts on, which keeps both offsets near zero, and they never leave the picture's own rectangle: bottom rows are pulled up, crowded ones look for the nearest free 2cm slot, and every one of them carries the offset that puts its text back where it belongs. If a picture is too small to hold one micro per component they spill out, and the Output panel says how many.</p>
+    <p>Text reads along world -X and stacks up +Z, so the picture hangs in the XZ plane on one Y. Anchors sit on a 2cm grid over the picture. The layout takes as many columns as it needs to fit one anchor per component in the rows available, and each anchor wants the row its text starts on, mapped across the whole picture height. They are packed in order and then pulled as late as they can go without passing the one behind them, so they stay spread over the picture instead of piling up wherever the detail is. Each carries the offset that puts its text back where it belongs. If a picture is too small to hold one micro per component they spill out, and the Output panel says how many.</p>
     <p>Merging nudges each pixel onto its neighbors' color where the shift stays under the tolerance, in reading order and wrapping across rows exactly as the color tag does, which turns scattered near-identical pixels into one long run and one tag. The run re-centers itself on everything it has swallowed rather than sticking with the color it opened on, and nothing is ever moved further than the tolerance: 1 is around four steps of 8-bit gray and is hard to see, while 2 flattens film grain and faint texture. On a noisy photograph it typically cuts the character count by half or more.</p>
     <p>Bricks sit on whole centimeters, so a picture whose size is not a whole number of them cannot be boxed exactly. Its top left corner is pinned to the grid and the leftover sliver, always under one centimeter, is left at the bottom right. The red brick starts in that corner, grows upward until something stops it, and if only the top edge did, grows leftward as well, so it ends up filling everything the anchors are not using.</p>
   </div>
@@ -269,13 +269,6 @@ kbd{font-family:var(--mono); background:#fff; border:1px solid var(--line); padd
         <div class="row">
           <label for="hex4">Short color tags <span class="hint">4 bits per channel, usually a loss</span></label>
           <input type="checkbox" id="hex4">
-        </div>
-        <div class="row">
-          <label for="stepMode">Crowded anchors step <span class="hint">which way they look for room</span></label>
-          <select id="stepMode" style="width:130px">
-            <option value="right" selected>Right along the row</option>
-            <option value="down">Down the column</option>
-          </select>
         </div>
         <div class="row">
           <label for="showAnchors">Leave anchor micros visible <span class="hint">for debugging</span></label>
@@ -771,7 +764,7 @@ function encode(cells, palette, rowEnd, w, h, limit, short) {
 }
 
 /* Text right runs along world -X, up along world +Z. */
-const VERSION = "1.6.1";
+const VERSION = "1.6.2";
 const RIGHT_X = -1;
 
 /* The client that wrote the reference clipboards. Cosmetic, but brs-js's
@@ -787,8 +780,25 @@ const GAME_VERSION = "CL15526";
    belongs to.
 
    In-plane coordinates: u runs right along the text, v runs up. */
+/* One anchor micro per component, laid out on a 2cm grid over the picture.
+
+   The old rule put each anchor where its own text starts and shoved it aside
+   when that cell was taken, which piled anchors up wherever chunks were
+   densest and left the last rows trailing far to the right. This one decides
+   the shape first: enough columns for every anchor to fit in the rows the
+   picture has, then each anchor's wanted row comes from mapping its start row
+   across the whole picture height onto those rows.
+
+   Placing them is two passes. Pack tight from the front, so anchor i starts
+   in cell i, then walk backwards pulling each anchor as late as it can go:
+   into the last column of the row it wants, but never past the anchor behind
+   it. Anchors keep their order, nothing collides, and each ends up as close
+   to its wanted row as the ones after it allow.
+
+   Wherever it lands, its offset is measured from there, so the text still
+   draws on the pixel it belongs to. */
 function planAnchors(chunks, opts) {
-  const { w, h, px, baseX, baseY, planeY, stepMode } = opts;
+  const { w, h, px, baseX, baseY, planeY } = opts;
   /* Bricks live on whole centimeters, so a picture whose size is not a whole
      number of them cannot be covered exactly. Pin its top left corner to the
      grid, which puts the leftover sliver at the bottom right, next to the
@@ -805,38 +815,45 @@ function planAnchors(chunks, opts) {
   };
   const roomy = box.xMin <= box.xMax && box.zMin <= box.zMax;
 
-  // right is -X, down is -Z; stepping prefers one of them and falls back to the other
-  const along = stepMode === "down" ? { x: 0, z: -1 } : { x: -1, z: 0 };
-  const across = stepMode === "down" ? { x: -1, z: 0 } : { x: 0, z: -1 };
+  // whole 2cm cells across and down the picture, and the columns it takes to
+  // hold every anchor within them
+  const rows = Math.max(1, Math.floor(v0 / (MICRO_HALF * 2)));
+  const colsFit = Math.max(1, Math.floor(-u0 / (MICRO_HALF * 2)));
+  const n = chunks.length;
+  const cols = Math.min(colsFit, Math.max(1, Math.ceil(n / rows)));
+
+  const slot = new Int32Array(n);
+  for (let i = n - 1; i >= 0; i--) {
+    const want = rows <= 1 ? 0
+      : Math.min(rows - 1, Math.round((chunks[i].startRow / h) * (rows - 1)));
+    const latest = want * cols + cols - 1;            // last column of that row
+    const cap = i === n - 1 ? Infinity : slot[i + 1] - 1;
+    slot[i] = Math.max(i, Math.min(latest, cap));     // never before its packed spot
+  }
 
   const taken = new Set();
   const out = [];
-  let stepped = 0, outside = 0;
+  let outside = 0;
 
-  for (const c of chunks) {
-    const xWant = Math.round(-(u0 + MICRO_HALF));
-    const zWant = Math.round(v0 - c.startRow * px - MICRO_HALF);
-    const spot = findSpot(taken, xWant, zWant, roomy ? box : null, along, across);
-    const { x, z } = spot;
+  for (let i = 0; i < n; i++) {
+    const c = chunks[i];
+    const r = (slot[i] / cols) | 0, col = slot[i] - r * cols;
+    const x = -u0 - 2 * col - MICRO_HALF;             // right runs along -X
+    const z = v0 - 2 * r - MICRO_HALF;
     taken.add(x + "," + z);
-    if (spot.moved) stepped++;
     if (x < xLo - 1e-9 || x > xHi + 1e-9 || z < vLo - 1e-9 || z > vHi + 1e-9) outside++;
 
-    // where the text has to start, and where this brick's top left corner is
-    const uText = u0, vText = v0 - c.startRow * px;
-    const uBrick = -x - MICRO_HALF;
-    const vBrick = z + MICRO_HALF;
-
+    /* Where the text has to start against where this brick's top left corner
+       is. Both sit on the grid, so these come out exact. */
     out.push({
       position: [x, planeY, z],
       offset: {
-        X: round4(uText - uBrick + baseX),
-        Y: round4(vText - vBrick + baseY),
+        X: round4(-2 * col + baseX),
+        Y: round4(2 * r - c.startRow * px + baseY),
         Z: 0,
       },
       chunk: c,
-      moved: spot.moved,
-      cell: [(-x - u0) / px, (v0 - z) / px],   // where it sits in image pixels
+      cell: [(2 * col + MICRO_HALF) / px, (2 * r + MICRO_HALF) / px],   // in image pixels
     });
   }
 
@@ -884,37 +901,7 @@ function planAnchors(chunks, opts) {
     if (corner) { corner.position[0] += dx; corner.position[2] += dz; }
   }
 
-  return { anchors: out, stepped, outside, corner };
-}
-
-/* Nearest free cell to (x, z): the spot itself, then out along the preferred
-   axis in both directions, then a row across, and so on. Cells outside `box`
-   are skipped while there is any hope of staying inside it. */
-function findSpot(taken, x, z, box, along, across) {
-  if (box) {
-    x = Math.min(box.xMax, Math.max(box.xMin, x));
-    z = Math.min(box.zMax, Math.max(box.zMin, z));
-    const spanA = Math.abs(along.x) ? box.xMax - box.xMin : box.zMax - box.zMin;
-    const spanB = Math.abs(across.x) ? box.xMax - box.xMin : box.zMax - box.zMin;
-    for (let b = 0; b <= spanB; b++) {
-      for (const bs of b === 0 ? [0] : [b, -b]) {
-        for (let a = 0; a <= spanA; a++) {
-          for (const as of a === 0 ? [0] : [a, -a]) {
-            const cx = x + along.x * as + across.x * bs;
-            const cz = z + along.z * as + across.z * bs;
-            if (cx < box.xMin || cx > box.xMax || cz < box.zMin || cz > box.zMax) continue;
-            if (free(taken, cx, cz)) return { x: cx, z: cz, moved: as !== 0 || bs !== 0 };
-          }
-        }
-      }
-    }
-  }
-  // the picture is too small or too crowded to hold them all, so spill out of it
-  for (let a = 0; ; a++) {
-    const cx = x + along.x * a, cz = z + along.z * a;
-    if (free(taken, cx, cz)) return { x: cx, z: cz, moved: a !== 0 };
-    if (a > 1e5) throw new Error("Could not find a free cell for an anchor micro.");
-  }
+  return { anchors: out, outside, corner, cols, rows };
 }
 
 /* Micros are 2cm cubes, so two of them clash whenever their centers are
@@ -1092,15 +1079,14 @@ function convert(data, w, h, o, memo) {
     ({ chunks, tags } = encode(read.cells, read.palette, read.rowEnd, w, h, o.limit, o.short));
     if (memo) Object.assign(memo, { key, data, shown, tags, chunks, rmse, maxErr, runs });
   }
-  const { anchors, stepped, outside, corner } = planAnchors(chunks, {
+  const { anchors, outside, corner, cols, rows } = planAnchors(chunks, {
     w, h, px,
-    stepMode: o.stepMode,
     baseX: o.baseX,
     baseY: o.baseY * scale,   // the calibration nudge scales with the text
     planeY: 0,
   });
   const built = buildSave(anchors, Object.assign({ scale, corner }, o));
-  return { chunks, anchors, stepped, outside, corner, shown, tags, rmse, maxErr, runs,
+  return { chunks, anchors, outside, corner, cols, rows, shown, tags, rmse, maxErr, runs,
            px, scale, save: built.save, write: built.write };
 }
 
@@ -1152,7 +1138,6 @@ function opts() {
     algorithm: $("algo").value,
     lambda: lambdaOf(+$("lam").value),
     limit: Math.max(100, +$("limit").value || 10000),
-    stepMode: $("stepMode").value,
     baseX: +$("baseX").value || 0,
     baseY: +$("baseY").value || 0,
     lineHeight: +$("lineHeight").value || 1.59375,
@@ -1498,7 +1483,7 @@ function wheelable(id, after, grain) {
 wheelable("alpha", showAlpha, 16);
 wheelable("tol", showTol);
 wheelable("pps", applyPps, 1);
-["smooth", "hex4", "limit", "stepMode", "baseX", "baseY", "lineHeight", "lineOffset", "kerning",
+["smooth", "hex4", "limit", "baseX", "baseY", "lineHeight", "lineOffset", "kerning",
  "font", "showAnchors", "gDepth", "gAngle", "gLayer"].forEach(id => {
   $(id).addEventListener("input", run);
   $(id).addEventListener("change", run);
