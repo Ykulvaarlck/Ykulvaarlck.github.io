@@ -764,7 +764,7 @@ function encode(cells, palette, rowEnd, w, h, limit, short) {
 }
 
 /* Text right runs along world -X, up along world +Z. */
-const VERSION = "1.6.4";
+const VERSION = "1.6.5";
 const RIGHT_X = -1;
 
 /* The client that wrote the reference clipboards. Cosmetic, but brs-js's
@@ -789,11 +789,18 @@ const GAME_VERSION = "CL15526";
    picture has, then each anchor's wanted row comes from mapping its start row
    across the whole picture height onto those rows.
 
-   Placing them is one forward pass. Each anchor takes the first cell of the
-   row it wants, or the cell after the previous anchor if that row is already
-   taken, so a crowd wanting the same row fills that row from the left and
-   spills downward. The first anchor always lands on the top left cell, since
-   its text starts at the top left of the picture and nothing precedes it.
+   Placing them is one forward pass over two positions per anchor. Its seat is
+   where it would sit if every anchor were packed against the bottom right,
+   filling right to left and bottom to top. Its wanted cell is the first
+   column of the row it asks for. Each anchor takes the earlier of the two,
+   never before the anchor ahead of it, so a crowd wanting one row fills that
+   row from the left and spills down, but only as far as its seat.
+
+   The seat is what keeps the picture evenly covered. Without it a dense band
+   cascades downward until the surplus falls off the bottom edge; with it the
+   bottom rows stay packed and the overflow spreads back up. The first anchor
+   still lands on the top left cell: its text starts there and nothing
+   precedes it.
 
    Wherever it lands, its offset is measured from there, so the text still
    draws on the pixel it belongs to. */
@@ -828,12 +835,14 @@ function planAnchors(chunks, opts) {
   const out = [];
   let outside = 0;
 
+  const cells = rows * cols;
   let prev = -1;
   for (let i = 0; i < n; i++) {
     const c = chunks[i];
     const want = rows <= 1 ? 0
       : Math.min(rows - 1, Math.round((c.startRow / h) * (rows - 1)));
-    const at = Math.max(want * cols, prev + 1);
+    const seat = Math.max(i, cells - n + i);          // packed against the end
+    const at = Math.min(Math.max(want * cols, prev + 1), seat);
     prev = at;
     const r = (at / cols) | 0, col = at - r * cols;
     const x = -u0 - 2 * col - MICRO_HALF;             // right runs along -X
