@@ -156,7 +156,7 @@ kbd{font-family:var(--mono); background:#fff; border:1px solid var(--line); padd
   <div class="panel notes">
     <h2>How it works</h2>
     <p>Width and height set how big the picture is drawn, not how many pixels it has: they change the text size and leave the resolution alone. Pixels per stud is the resampling control, and Reset puts it back to one output pixel per source pixel at the current width.</p>
-    <p>Text reads along world -X and stacks up +Z, so the picture hangs in the XZ plane on one Y. Anchors sit on a 2cm grid over the picture. The layout takes as many columns as it needs to fit one anchor per component in the rows available, and each anchor wants the row its text starts on, mapped across the whole picture height. They are packed in order and then pulled as late as they can go without passing the one behind them, so they stay spread over the picture instead of piling up wherever the detail is. Each carries the offset that puts its text back where it belongs. If a picture is too small to hold one micro per component they spill out, and the Output panel says how many.</p>
+    <p>Text reads along world -X and stacks up +Z, so the picture hangs in the XZ plane on one Y. Anchors sit on a 2cm grid over the picture. The layout takes as many columns as it needs to fit one anchor per component in the rows available, and each anchor wants the row its text starts on, mapped across the whole picture height. Each takes the first cell of the row it wants, or the cell after the previous anchor when that row is already taken, so they stay spread over the picture instead of piling up wherever the detail is, and the first one always lands on the top left cell. Each carries the offset that puts its text back where it belongs. If a picture is too small to hold one micro per component they spill out, and the Output panel says how many.</p>
     <p>Merging nudges each pixel onto its neighbors' color where the shift stays under the tolerance, in reading order and wrapping across rows exactly as the color tag does, which turns scattered near-identical pixels into one long run and one tag. The run re-centers itself on everything it has swallowed rather than sticking with the color it opened on, and nothing is ever moved further than the tolerance: 1 is around four steps of 8-bit gray and is hard to see, while 2 flattens film grain and faint texture. On a noisy photograph it typically cuts the character count by half or more.</p>
     <p>Bricks sit on whole centimeters, so a picture whose size is not a whole number of them cannot be boxed exactly. Its top left corner is pinned to the grid and the leftover sliver, always under one centimeter, is left at the bottom right. The red brick starts in that corner, grows upward until something stops it, and if only the top edge did, grows leftward as well, so it ends up filling everything the anchors are not using.</p>
   </div>
@@ -764,7 +764,7 @@ function encode(cells, palette, rowEnd, w, h, limit, short) {
 }
 
 /* Text right runs along world -X, up along world +Z. */
-const VERSION = "1.6.3";
+const VERSION = "1.6.4";
 const RIGHT_X = -1;
 
 /* The client that wrote the reference clipboards. Cosmetic, but brs-js's
@@ -789,16 +789,11 @@ const GAME_VERSION = "CL15526";
    picture has, then each anchor's wanted row comes from mapping its start row
    across the whole picture height onto those rows.
 
-   Placing them is two passes. Pack tight from the front, so anchor i starts
-   in cell i, then walk backwards pulling each anchor as late as it can go:
-   into the last cell of the row it wants, but never past the anchor behind
-   it. Anchors keep their order, nothing collides, and each ends up as close
-   to its wanted row as the ones after it allow.
-
-   Cells run right to left within a row, so the last cell of a row is its
-   leftmost column. Pulling anchors as late as possible therefore fills each
-   row from the left, and the leftmost column, whose anchors need no X offset
-   at all, is the one that fills first.
+   Placing them is one forward pass. Each anchor takes the first cell of the
+   row it wants, or the cell after the previous anchor if that row is already
+   taken, so a crowd wanting the same row fills that row from the left and
+   spills downward. The first anchor always lands on the top left cell, since
+   its text starts at the top left of the picture and nothing precedes it.
 
    Wherever it lands, its offset is measured from there, so the text still
    draws on the pixel it belongs to. */
@@ -820,30 +815,27 @@ function planAnchors(chunks, opts) {
   };
   const roomy = box.xMin <= box.xMax && box.zMin <= box.zMax;
 
-  // whole 2cm cells across and down the picture, and the columns it takes to
-  // hold every anchor within them
-  const rows = Math.max(1, Math.floor(v0 / (MICRO_HALF * 2)));
-  const colsFit = Math.max(1, Math.floor(-u0 / (MICRO_HALF * 2)));
+  /* Whole 2cm cells that fit in the picture itself, not in the rounded-up box
+     around it, or the bottom row would hang past the picture's own edge. An
+     odd-sized picture therefore keeps a 1cm strip at the bottom and right,
+     which the corner marker covers. */
+  const rows = Math.max(1, Math.floor(h * px / 2));
+  const colsFit = Math.max(1, Math.floor(w * px / 2));
   const n = chunks.length;
   const cols = Math.min(colsFit, Math.max(1, Math.ceil(n / rows)));
-
-  const slot = new Int32Array(n);
-  for (let i = n - 1; i >= 0; i--) {
-    const want = rows <= 1 ? 0
-      : Math.min(rows - 1, Math.round((chunks[i].startRow / h) * (rows - 1)));
-    const latest = want * cols + cols - 1;            // the row's last cell
-    const cap = i === n - 1 ? Infinity : slot[i + 1] - 1;
-    slot[i] = Math.max(i, Math.min(latest, cap));     // never before its packed spot
-  }
 
   const taken = new Set();
   const out = [];
   let outside = 0;
 
+  let prev = -1;
   for (let i = 0; i < n; i++) {
     const c = chunks[i];
-    const r = (slot[i] / cols) | 0;
-    const col = cols - 1 - (slot[i] - r * cols);      // cells run right to left
+    const want = rows <= 1 ? 0
+      : Math.min(rows - 1, Math.round((c.startRow / h) * (rows - 1)));
+    const at = Math.max(want * cols, prev + 1);
+    prev = at;
+    const r = (at / cols) | 0, col = at - r * cols;
     const x = -u0 - 2 * col - MICRO_HALF;             // right runs along -X
     const z = v0 - 2 * r - MICRO_HALF;
     taken.add(x + "," + z);
