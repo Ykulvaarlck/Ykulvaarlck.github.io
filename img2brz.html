@@ -101,7 +101,9 @@ hr.split{border:0; border-top:1px solid var(--line2); margin:12px 0 8px}
 summary{cursor:pointer; font-family:var(--disp); font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted)}
 summary h2{display:inline; border:0; padding:0; margin:0}
 .panel details{border-top:0; margin-top:0; padding-top:0}
-.panel details[open] summary h2{display:block; margin-bottom:10px; border-bottom:1px solid var(--line2); padding-bottom:7px}
+/* the rule goes on the summary, not the heading inside it: a block heading
+   drops below the disclosure marker instead of sitting beside it */
+.panel details[open] summary{margin-bottom:10px; border-bottom:1px solid var(--line2); padding-bottom:7px}
 .legend{display:flex; gap:12px; flex-wrap:wrap; color:var(--muted); font-size:11px; margin-top:8px}
 .swatch{display:inline-block; width:10px; height:10px; vertical-align:-1px; margin-right:4px; border:1px solid #0003}
 .notes p{margin:0 0 10px; max-width:78ch; color:var(--muted)}
@@ -751,7 +753,7 @@ function encode(cells, palette, rowEnd, w, h, limit, short) {
 }
 
 /* Text right runs along world -X, up along world +Z. */
-const VERSION = "1.5.2";
+const VERSION = "1.5.3";
 const RIGHT_X = -1;
 
 /* The client that wrote the reference clipboards. Cosmetic, but brs-js's
