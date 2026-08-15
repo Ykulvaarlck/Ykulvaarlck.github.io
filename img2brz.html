@@ -764,7 +764,7 @@ function encode(cells, palette, rowEnd, w, h, limit, short) {
 }
 
 /* Text right runs along world -X, up along world +Z. */
-const VERSION = "1.6.2";
+const VERSION = "1.6.3";
 const RIGHT_X = -1;
 
 /* The client that wrote the reference clipboards. Cosmetic, but brs-js's
@@ -791,9 +791,14 @@ const GAME_VERSION = "CL15526";
 
    Placing them is two passes. Pack tight from the front, so anchor i starts
    in cell i, then walk backwards pulling each anchor as late as it can go:
-   into the last column of the row it wants, but never past the anchor behind
+   into the last cell of the row it wants, but never past the anchor behind
    it. Anchors keep their order, nothing collides, and each ends up as close
    to its wanted row as the ones after it allow.
+
+   Cells run right to left within a row, so the last cell of a row is its
+   leftmost column. Pulling anchors as late as possible therefore fills each
+   row from the left, and the leftmost column, whose anchors need no X offset
+   at all, is the one that fills first.
 
    Wherever it lands, its offset is measured from there, so the text still
    draws on the pixel it belongs to. */
@@ -826,7 +831,7 @@ function planAnchors(chunks, opts) {
   for (let i = n - 1; i >= 0; i--) {
     const want = rows <= 1 ? 0
       : Math.min(rows - 1, Math.round((chunks[i].startRow / h) * (rows - 1)));
-    const latest = want * cols + cols - 1;            // last column of that row
+    const latest = want * cols + cols - 1;            // the row's last cell
     const cap = i === n - 1 ? Infinity : slot[i + 1] - 1;
     slot[i] = Math.max(i, Math.min(latest, cap));     // never before its packed spot
   }
@@ -837,7 +842,8 @@ function planAnchors(chunks, opts) {
 
   for (let i = 0; i < n; i++) {
     const c = chunks[i];
-    const r = (slot[i] / cols) | 0, col = slot[i] - r * cols;
+    const r = (slot[i] / cols) | 0;
+    const col = cols - 1 - (slot[i] - r * cols);      // cells run right to left
     const x = -u0 - 2 * col - MICRO_HALF;             // right runs along -X
     const z = v0 - 2 * r - MICRO_HALF;
     taken.add(x + "," + z);
