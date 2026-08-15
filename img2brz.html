@@ -242,16 +242,16 @@ kbd{font-family:var(--mono); background:#fff; border:1px solid var(--line); padd
         <input type="range" id="slider" min="1" max="10" step="1" value="10">
       </div>
       <div class="row graffiti">
-        <label for="gDepth">Depth limit</label>
-        <input type="number" id="gDepth" min="0" step="0.5" value="5">
+        <label for="gDepth">Depth limit <span class="hint">cm</span></label>
+        <input type="number" id="gDepth" min="1" max="200" step="0.5" value="5">
       </div>
       <div class="row graffiti">
-        <label for="gAngle">Angle limit</label>
+        <label for="gAngle">Angle limit <span class="hint">degrees</span></label>
         <input type="number" id="gAngle" min="0" max="180" step="1" value="45">
       </div>
       <div class="row graffiti">
         <label for="gLayer">Priority</label>
-        <input type="number" id="gLayer" min="-99" max="99" step="1" value="0">
+        <input type="number" id="gLayer" min="0" max="255" step="1" value="0">
       </div>
 
     </div>
@@ -771,7 +771,7 @@ function encode(cells, palette, rowEnd, w, h, limit, short) {
 }
 
 /* Text right runs along world -X, up along world +Z. */
-const VERSION = "1.6.0";
+const VERSION = "1.6.1";
 const RIGHT_X = -1;
 
 /* The client that wrote the reference clipboards. Cosmetic, but brs-js's
@@ -1142,6 +1142,7 @@ function showStuds() {   // the fields always follow from resolution and density
   $("hStuds").value = +(state.resH / state.pps).toFixed(2);
 }
 
+const clamp = (v, lo, hi) => v < lo ? lo : v > hi ? hi : v;
 function opts() {
   return {
     pixelsPerStud: state.pps,
@@ -1159,9 +1160,9 @@ function opts() {
     kerning: +$("kerning").value || 0,
     material: +$("material").value,
     materialSlider: Math.max(1, Math.min(10, +$("slider").value || 1)),
-    graffitiDepth: +$("gDepth").value || 0,
-    graffitiAngle: +$("gAngle").value || 0,
-    graffitiLayer: Math.round(+$("gLayer").value || 0),
+    graffitiDepth: clamp(+$("gDepth").value || 1, 1, 200),
+    graffitiAngle: clamp(+$("gAngle").value || 0, 0, 180),
+    graffitiLayer: Math.round(clamp(+$("gLayer").value || 0, 0, 255)),
     font: $("font").value.trim() || "GlacialIndifferencePlus",
     visibleAnchors: $("showAnchors").checked,
     name: state.name,
