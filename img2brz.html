@@ -324,6 +324,10 @@ kbd{font-family:var(--mono); background:#fff; border:1px solid var(--line); padd
 
         <hr class="split">
         <div class="row">
+          <label for="baseZ">Z offset <span class="hint">cm out of the face</span></label>
+          <input type="number" id="baseZ" step="0.01" value="0">
+        </div>
+        <div class="row">
           <label for="font">Font asset</label>
           <input type="text" class="wide" id="font" value="GlacialIndifferencePlus">
         </div>
@@ -814,7 +818,7 @@ function encode(cells, palette, rowEnd, w, h, limit, short) {
 }
 
 /* Text right runs along world -X, up along world +Z. */
-const VERSION = "1.10.0";
+const VERSION = "1.11.0";
 
 /* Glyph metrics, fitted to the calibration. The block glyph is drawn
    LineHeight * 2/1.59375 across, and one unit of Kerning or LineSpacing moves
@@ -868,7 +872,7 @@ const GAME_VERSION = "CL15526";
    Wherever it lands, its offset is measured from there, so the text still
    draws on the pixel it belongs to. */
 function planAnchors(chunks, opts) {
-  const { w, h, px, baseX, baseY, planeY } = opts;
+  const { w, h, px, baseX, baseY, baseZ, planeY } = opts;
 
   /* Bricks are 2cm cubes and the game places them best on a 2cm grid, so the
      box they cover is a whole number of them, floored rather than rounded up.
@@ -915,7 +919,7 @@ function planAnchors(chunks, opts) {
       offset: {
         X: round4(-2 * col + baseX),
         Y: round4(2 * r - c.startRow * px + baseY),
-        Z: 0,
+        Z: round4(baseZ || 0),        // a flat nudge out of the face, unscaled
       },
       chunk: c,
       cell: [(2 * col + MICRO_HALF) / px, (2 * r + MICRO_HALF) / px],   // in image pixels
@@ -1161,6 +1165,7 @@ function convert(data, w, h, o, memo) {
   const { anchors, outside, corner, cols, rows } = planAnchors(chunks, {
     w, h, px,
     baseX: o.baseX,
+    baseZ: o.baseZ,
     baseY: o.baseY * scale,   // the calibration nudge scales with the text
     planeY: 0,
   });
@@ -1222,6 +1227,7 @@ function opts() {
     lambda: lambdaOf(+$("lam").value),
     limit: Math.max(100, +$("limit").value || 10000),
     baseX: +$("baseX").value || 0,
+    baseZ: +$("baseZ").value || 0,
     baseY: +$("baseY").value || 0,
     lineHeight: +$("lineHeight").value || 1.59375,
     lineOffset: +$("lineOffset").value || 0,
@@ -1699,7 +1705,7 @@ wheelable("tol", showTol);
 wheelable("pps", applyPps, 1);
 wheelable("down", applyFactor, 1);
 ["smooth", "hex4", "limit", "baseX", "baseY", "lineHeight", "lineOffset", "kerning",
- "font", "showAnchors", "gDepth", "gAngle", "gLayer", "overlapCm", "overlapPct"].forEach(id => {
+ "font", "showAnchors", "gDepth", "gAngle", "gLayer", "overlapCm", "overlapPct", "baseZ"].forEach(id => {
   $(id).addEventListener("input", run);
   $(id).addEventListener("change", run);
 });
