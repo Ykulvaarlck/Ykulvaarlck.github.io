@@ -237,9 +237,21 @@ kbd{font-family:var(--mono); background:#fff; border:1px solid var(--line); padd
           <option value="1">Graffiti (needs a surface)</option>
         </select>
       </div>
-      <div class="row">
-        <label for="slider">Material intensity</label>
-        <input type="number" id="slider" min="0" max="10" step="1" value="10">
+      <div class="row" id="rowSlider">
+        <label for="slider">Material intensity <span class="hint" id="sliderOut">10</span></label>
+        <input type="range" id="slider" min="1" max="10" step="1" value="10">
+      </div>
+      <div class="row graffiti">
+        <label for="gDepth">Depth limit</label>
+        <input type="number" id="gDepth" min="0" step="0.5" value="5">
+      </div>
+      <div class="row graffiti">
+        <label for="gAngle">Angle limit</label>
+        <input type="number" id="gAngle" min="0" max="180" step="1" value="45">
+      </div>
+      <div class="row graffiti">
+        <label for="gLayer">Priority</label>
+        <input type="number" id="gLayer" min="-99" max="99" step="1" value="0">
       </div>
 
     </div>
@@ -759,7 +771,7 @@ function encode(cells, palette, rowEnd, w, h, limit, short) {
 }
 
 /* Text right runs along world -X, up along world +Z. */
-const VERSION = "1.5.5";
+const VERSION = "1.6.0";
 const RIGHT_X = -1;
 
 /* The client that wrote the reference clipboards. Cosmetic, but brs-js's
@@ -925,6 +937,7 @@ function buildSave(anchors, opts) {
   const {
     scale, font, lineHeight, lineOffset, kerning, material, materialSlider,
     visibleAnchors, name, corner,
+    graffitiDepth, graffitiAngle, graffitiLayer,
   } = opts;
 
   const bricks = anchors.map(a => ({
@@ -959,9 +972,9 @@ function buildSave(anchors, opts) {
         OutlineColor: { R: 0, G: 0, B: 0, A: 255 },
         OutlineWidth: 2,
         ScuffWidth: 0,
-        GraffitiDepthLimit: 5,
-        GraffitiAngleLimit: 45,
-        GraffitiLayer: 0,
+        GraffitiDepthLimit: graffitiDepth,
+        GraffitiAngleLimit: graffitiAngle,
+        GraffitiLayer: graffitiLayer,
         bEnabled: true,
         Face: 1,          // the face the calibrated clipboard draws on
         bAlignToWedge: false,
@@ -1145,7 +1158,10 @@ function opts() {
     lineOffset: +$("lineOffset").value || 0,
     kerning: +$("kerning").value || 0,
     material: +$("material").value,
-    materialSlider: Math.max(0, Math.min(10, +$("slider").value || 0)),
+    materialSlider: Math.max(1, Math.min(10, +$("slider").value || 1)),
+    graffitiDepth: +$("gDepth").value || 0,
+    graffitiAngle: +$("gAngle").value || 0,
+    graffitiLayer: Math.round(+$("gLayer").value || 0),
     font: $("font").value.trim() || "GlacialIndifferencePlus",
     visibleAnchors: $("showAnchors").checked,
     name: state.name,
@@ -1429,10 +1445,29 @@ function showLamLabel() {
   const l = lambdaOf(+$("lam").value);
   $("lamOut").textContent = "penalty " + (l < 1 ? l.toFixed(2) : Math.round(l));
 }
+/* Plastic and unlit ignore the intensity, and the graffiti settings only mean
+   anything to the graffiti material. */
+const FLAT_MATERIALS = [0, 2];   // unlit, plastic
+const GRAFFITI = 1;
+function showMaterial() {
+  const m = +$("material").value;
+  const flat = FLAT_MATERIALS.indexOf(m) >= 0;
+  $("slider").disabled = flat;
+  $("rowSlider").style.opacity = flat ? 0.4 : 1;
+  $("sliderOut").textContent = $("slider").value;
+  for (const el of document.querySelectorAll(".row.graffiti")) {
+    el.style.display = m === GRAFFITI ? "" : "none";
+  }
+}
 const showAlpha = () => { $("alphaOut").textContent = $("alpha").value; run(); };
 const showTol = () => { showTolLabel(); run(); };
 $("alpha").addEventListener("input", showAlpha);
 $("algo").addEventListener("change", () => { showAlgo(); run(); });
+const showSlider = () => { showMaterial(); run(); };
+$("material").addEventListener("change", showSlider);
+$("slider").addEventListener("input", showSlider);
+wheelable("slider", showSlider, 1);
+showMaterial();
 const showLam = () => { showLamLabel(); run(); };
 $("lam").addEventListener("input", showLam);
 wheelable("lam", showLam, 1);
@@ -1463,7 +1498,7 @@ wheelable("alpha", showAlpha, 16);
 wheelable("tol", showTol);
 wheelable("pps", applyPps, 1);
 ["smooth", "hex4", "limit", "stepMode", "baseX", "baseY", "lineHeight", "lineOffset", "kerning",
- "material", "slider", "font", "showAnchors"].forEach(id => {
+ "font", "showAnchors", "gDepth", "gAngle", "gLayer"].forEach(id => {
   $(id).addEventListener("input", run);
   $(id).addEventListener("change", run);
 });
