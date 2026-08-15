@@ -142,6 +142,7 @@ kbd{font-family:var(--mono); background:#fff; border:1px solid var(--line); padd
           <span id="zoomLabel" style="min-width:4ch;text-align:center">1x</span>
           <button class="ghost" id="zoomIn" aria-label="Zoom in">+</button>
           <button class="ghost" id="clear">Remove image</button>
+          <button class="ghost" id="orig" style="margin-left:auto" title="Hold to see the source image">Show original</button>
         </div>
         <div class="canvaswrap"><canvas id="preview"></canvas></div>
         <div class="bar"><span id="fileName" style="color:var(--muted)"></span></div>
@@ -768,7 +769,7 @@ function encode(cells, palette, rowEnd, w, h, limit, short) {
 }
 
 /* Text right runs along world -X, up along world +Z. */
-const VERSION = "1.7.2";
+const VERSION = "1.8.0";
 const RIGHT_X = -1;
 
 /* The client that wrote the reference clipboards. Cosmetic, but brs-js's
@@ -1110,7 +1111,7 @@ if (typeof module !== "undefined") {
 const $ = id => document.getElementById(id);
 const state = {
   bitmap: null, name: "image", data: null, w: 0, h: 0,
-  result: null, zoom: 1, mode: "pixels",
+  result: null, zoom: 1, mode: "pixels", showOriginal: false,
   raster: null,    // {key, data} so a component tweak does not re-rasterise
   memo: {},        // convert's cache of the pixel stage
   pps: 5,          // pixels per stud, the only thing that sets resolution
@@ -1325,6 +1326,15 @@ function paint() {
   const ctx = cv.getContext("2d");
   ctx.imageSmoothingEnabled = false;
 
+  /* Held down, the source goes up at the same size for comparison. No
+     overlays over it: it is the thing being compared against. */
+  if (state.showOriginal && state.bitmap) {
+    ctx.imageSmoothingEnabled = true;
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    ctx.drawImage(state.bitmap, 0, 0, cv.width, cv.height);
+    return;
+  }
+
   const src = document.createElement("canvas");
   src.width = w; src.height = h;
   const sctx = src.getContext("2d");
@@ -1360,6 +1370,21 @@ function paint() {
   for (const a of state.result.anchors) {
     ctx.fillRect(a.cell[0] * z - 1, a.cell[1] * z - 1, Math.max(2, z), Math.max(2, z));
   }
+}
+
+/* A hold, not a toggle: it shows the source only while it is held. */
+{
+  const btn = $("orig");
+  const hold = on => { state.showOriginal = on; paint(); };
+  btn.addEventListener("pointerdown", e => { e.preventDefault(); hold(true); });
+  btn.addEventListener("keydown", e => {
+    if (e.key === " " || e.key === "Enter") { e.preventDefault(); hold(true); }
+  });
+  ["pointerup", "pointercancel", "pointerleave", "keyup", "blur"]
+    .forEach(ev => btn.addEventListener(ev, () => hold(false)));
+  // released off the button, or the window lost focus mid-hold
+  window.addEventListener("pointerup", () => state.showOriginal && hold(false));
+  window.addEventListener("blur", () => state.showOriginal && hold(false));
 }
 
 $("mPix").addEventListener("click", () => setMode("pixels"));
