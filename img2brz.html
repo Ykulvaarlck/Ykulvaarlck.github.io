@@ -769,7 +769,7 @@ function encode(cells, palette, rowEnd, w, h, limit, short) {
 }
 
 /* Text right runs along world -X, up along world +Z. */
-const VERSION = "1.8.2";
+const VERSION = "1.8.3";
 const RIGHT_X = -1;
 
 /* The client that wrote the reference clipboards. Cosmetic, but brs-js's
@@ -811,28 +811,23 @@ const GAME_VERSION = "CL15526";
    draws on the pixel it belongs to. */
 function planAnchors(chunks, opts) {
   const { w, h, px, baseX, baseY, planeY } = opts;
-  /* Bricks live on whole centimeters, so a picture whose size is not a whole
-     number of them cannot be covered exactly. Pin its top left corner to the
-     grid, which puts the leftover sliver at the bottom right, next to the
-     corner marker, rather than under the anchors. */
-  const u0 = -Math.ceil(w * px), v0 = Math.ceil(h * px);
 
-  // a micro is 2cm across, so its center has to keep one cm clear of each edge
-  const uLo = u0 + MICRO_HALF, uHi = u0 + w * px - MICRO_HALF;
-  const vLo = v0 - h * px + MICRO_HALF, vHi = v0 - MICRO_HALF;
-  const xLo = -uHi, xHi = -uLo;                       // world X of the center
-  const box = {
-    xMin: Math.ceil(xLo - 1e-9), xMax: Math.floor(xHi + 1e-9),
-    zMin: Math.ceil(vLo - 1e-9), zMax: Math.floor(vHi + 1e-9),
-  };
+  /* Bricks are 2cm cubes and the game places them best on a 2cm grid, so the
+     box they cover is a whole number of them, floored rather than rounded up.
+     The picture's top left corner is pinned to that box's, which leaves the
+     picture spilling past the bottom and right edges by under 2cm rather than
+     leaving a strip of the box empty. Everything the layout needs, the anchor
+     cells and the marker alike, then lands on one grid. */
+  const boxW = 2 * Math.max(1, Math.floor(w * px / 2));
+  const boxH = 2 * Math.max(1, Math.floor(h * px / 2));
+  const u0 = -boxW, v0 = boxH;
+
+  // cell centers sit a centimeter inside each edge of the box
+  const box = { xMin: MICRO_HALF, xMax: boxW - MICRO_HALF,
+                zMin: MICRO_HALF, zMax: boxH - MICRO_HALF };
   const roomy = box.xMin <= box.xMax && box.zMin <= box.zMax;
 
-  /* Whole 2cm cells that fit in the picture itself, not in the rounded-up box
-     around it, or the bottom row would hang past the picture's own edge. An
-     odd-sized picture therefore keeps a 1cm strip at the bottom and right,
-     which the corner marker covers. */
-  const rows = Math.max(1, Math.floor(h * px / 2));
-  const colsFit = Math.max(1, Math.floor(w * px / 2));
+  const rows = boxH / 2, colsFit = boxW / 2;
   const n = chunks.length;
   const cols = Math.min(colsFit, Math.max(1, Math.ceil(n / rows)));
 
@@ -853,7 +848,7 @@ function planAnchors(chunks, opts) {
     const x = -u0 - 2 * col - MICRO_HALF;             // right runs along -X
     const z = v0 - 2 * r - MICRO_HALF;
     taken.add(x + "," + z);
-    if (x < xLo - 1e-9 || x > xHi + 1e-9 || z < vLo - 1e-9 || z > vHi + 1e-9) outside++;
+    if (x < box.xMin || x > box.xMax || z < box.zMin || z > box.zMax) outside++;
 
     /* Where the text has to start against where this brick's top left corner
        is. Both sit on the grid, so these come out exact. */
