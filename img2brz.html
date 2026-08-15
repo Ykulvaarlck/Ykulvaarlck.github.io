@@ -303,7 +303,7 @@ kbd{font-family:var(--mono); background:#fff; border:1px solid var(--line); padd
         </div>
         <div class="row">
           <label for="kerning">Letter spacing <span class="hint">kerning; 0 keeps one pixel per glyph</span></label>
-          <input type="number" id="kerning" step="0.01" value="0">
+          <input type="number" id="kerning" step="0.1" value="0">
         </div>
         <div class="row">
           <label for="baseY">Base Y offset at 1x <span class="hint">scales with pixel size</span></label>
@@ -777,7 +777,7 @@ function encode(cells, palette, rowEnd, w, h, limit, short) {
 }
 
 /* Text right runs along world -X, up along world +Z. */
-const VERSION = "1.8.6";
+const VERSION = "1.8.7";
 const RIGHT_X = -1;
 
 /* The client that wrote the reference clipboards. Cosmetic, but brs-js's
