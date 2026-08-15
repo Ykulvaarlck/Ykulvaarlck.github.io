@@ -177,23 +177,14 @@ kbd{font-family:var(--mono); background:#fff; border:1px solid var(--line); padd
         <label for="alpha">Transparent below alpha <span class="hint" id="alphaOut">128</span></label>
         <input type="range" id="alpha" min="0" max="255" value="128">
       </div>
+      <!-- one of these shows at a time, whichever the merge algorithm uses -->
       <div class="row" id="rowTol">
-        <label for="tol">Merge nearby colors <span class="hint" id="tolOut">1.0</span></label>
-        <input type="range" id="tol" min="0" max="5" step="0.1" value="1">
-      </div>
-
-      <!-- TEMPORARY: comparing merge strategies. Remove this block, the
-           mergePelt function once one algorithm wins. -->
-      <div class="row" id="rowAlgo">
-        <label for="algo">Merge algorithm <span class="hint">temporary</span></label>
-        <select id="algo" style="width:130px">
-          <option value="greedy" selected>Greedy, max error</option>
-          <option value="pelt">PELT, least squares</option>
-        </select>
+        <label for="tol">Quality <span class="hint" id="tolOut">merges nothing</span></label>
+        <input type="range" id="tol" min="0" max="5" step="0.1" value="5">
       </div>
       <div class="row" id="rowLam">
-        <label for="lam">Run penalty <span class="hint" id="lamOut">100</span></label>
-        <input type="range" id="lam" min="0" max="100" step="1" value="60">
+        <label for="lam">Quality <span class="hint" id="lamOut">penalty 0.1</span></label>
+        <input type="range" id="lam" min="0" max="100" step="1" value="100">
       </div>
       <div class="row">
         <label for="hex4">Short color tags <span class="hint">4 bits per channel, 3 chars shorter</span></label>
@@ -241,7 +232,14 @@ kbd{font-family:var(--mono); background:#fff; border:1px solid var(--line); padd
       </div>
 
       <details>
-        <summary>Calibration</summary>
+        <summary>Advanced</summary>
+        <div class="row">
+          <label for="algo">Merge algorithm</label>
+          <select id="algo" style="width:130px">
+            <option value="greedy" selected>Greedy, max error</option>
+            <option value="pelt">PELT, least squares</option>
+          </select>
+        </div>
         <div class="row">
           <label for="font">Font asset</label>
           <input type="text" class="wide" id="font" value="GlacialIndifferencePlus">
@@ -744,7 +742,7 @@ function encode(cells, palette, rowEnd, w, h, limit, short) {
 }
 
 /* Text right runs along world -X, up along world +Z. */
-const VERSION = "1.4.13";
+const VERSION = "1.5.0";
 const RIGHT_X = -1;
 
 /* The client that wrote the reference clipboards. Cosmetic, but brs-js's
@@ -1119,7 +1117,7 @@ function opts() {
     pixelsPerStud: state.pps,
     alphaThreshold: +$("alpha").value,
     short: $("hex4").checked,
-    tolerance: +$("tol").value,
+    tolerance: toleranceOf(+$("tol").value),
     algorithm: $("algo").value,
     lambda: lambdaOf(+$("lam").value),
     limit: Math.max(100, +$("limit").value || 10000),
@@ -1392,24 +1390,35 @@ $("ppsReset").addEventListener("click", () => {
   showStuds();
   run();
 });
-/* The penalty spans four decades, so the slider is logarithmic. It is quoted
-   in the merge slider's units squared, per pixel per run: at 100, a new tag
-   is worth opening if it saves a hundred pixels a dE of 1. */
-const lambdaOf = t => Math.pow(10, t / 20 - 1);
+/* Both sliders run worst to best from left to right, so each one is read
+   backwards from the parameter it drives. The penalty spans four decades and
+   is logarithmic; it is quoted in the tolerance's units squared, per pixel
+   per run, so at 100 a new tag is worth opening if it saves a hundred pixels
+   a dE of 1. */
+const toleranceOf = q => Math.round((5 - q) * 10) / 10;
+const lambdaOf = q => Math.pow(10, (100 - q) / 20 - 1);
 function showAlgo() {
   const pelt = $("algo").value === "pelt";
-  $("tol").disabled = pelt;
-  $("lam").disabled = !pelt;
-  $("rowTol").style.opacity = pelt ? 0.4 : 1;
-  $("rowLam").style.opacity = pelt ? 1 : 0.4;
-  $("lamOut").textContent = (Math.round(lambdaOf(+$("lam").value) * 100) / 100).toString();
+  $("rowTol").style.display = pelt ? "none" : "";
+  $("rowLam").style.display = pelt ? "" : "none";
+  showTolLabel();
+  showLamLabel();
+}
+function showTolLabel() {
+  const t = toleranceOf(+$("tol").value);
+  $("tolOut").textContent = t ? "max dE " + t.toFixed(1) : "merges nothing";
+}
+function showLamLabel() {
+  const l = lambdaOf(+$("lam").value);
+  $("lamOut").textContent = "penalty " + (l < 1 ? l.toFixed(2) : Math.round(l));
 }
 const showAlpha = () => { $("alphaOut").textContent = $("alpha").value; run(); };
-const showTol = () => { $("tolOut").textContent = (+$("tol").value).toFixed(1); run(); };
+const showTol = () => { showTolLabel(); run(); };
 $("alpha").addEventListener("input", showAlpha);
 $("algo").addEventListener("change", () => { showAlgo(); run(); });
-$("lam").addEventListener("input", () => { showAlgo(); run(); });
-wheelable("lam", () => { showAlgo(); run(); }, 1);
+const showLam = () => { showLamLabel(); run(); };
+$("lam").addEventListener("input", showLam);
+wheelable("lam", showLam, 1);
 showAlgo();
 $("tol").addEventListener("input", showTol);
 
