@@ -63,6 +63,19 @@ main{display:grid; grid-template-columns:minmax(0,1fr) 380px; gap:22px; padding:
 #drop strong{font-family:var(--disp); font-size:16px; color:var(--ink); display:block}
 #stage{display:none}
 #stage.on{display:block}
+#busy{
+  position:absolute; top:10px; left:50%; transform:translateX(-50%);
+  display:flex; align-items:center; gap:8px; padding:7px 12px;
+  background:var(--ink); color:#fff; font-size:12px; letter-spacing:.06em;
+}
+#busy[hidden]{display:none}
+/* a transform animation keeps running on the compositor while the main thread
+   is busy, which is the whole point of it */
+.ring{
+  width:12px; height:12px; border-radius:50%; border:2px solid #fff6; border-top-color:#fff;
+  animation:spin .7s linear infinite; will-change:transform;
+}
+@keyframes spin{ to{ transform:rotate(360deg) } }
 .canvaswrap{
   position:relative; overflow:auto; max-height:60vh; border:1px solid var(--line);
   background:repeating-conic-gradient(#00000010 0% 25%, transparent 0% 50%) 0 0/12px 12px, #fff;
@@ -154,7 +167,10 @@ kbd{font-family:var(--mono); background:#fff; border:1px solid var(--line); padd
           <button class="ghost" id="clear">Remove image</button>
           <button class="ghost" id="orig" style="margin-left:auto" title="Hold S, or this button, to see the source image"><u>S</u>how original</button>
         </div>
-        <div class="canvaswrap"><canvas id="preview"></canvas></div>
+        <div class="canvaswrap">
+          <canvas id="preview"></canvas>
+          <div id="busy" hidden><span class="ring"></span>Working</div>
+        </div>
         <div class="bar"><span id="fileName" style="color:var(--muted)"></span></div>
         <div class="legend" id="legend" hidden>
           <span><i class="swatch" style="background:#0f7d74"></i>chunk boundary</span>
@@ -798,7 +814,7 @@ function encode(cells, palette, rowEnd, w, h, limit, short) {
 }
 
 /* Text right runs along world -X, up along world +Z. */
-const VERSION = "1.9.1";
+const VERSION = "1.10.0";
 
 /* Glyph metrics, fitted to the calibration. The block glyph is drawn
    LineHeight * 2/1.59375 across, and one unit of Kerning or LineSpacing moves
@@ -1118,16 +1134,21 @@ function stamp(d) {
 }
 
 /* Everything above, in order. */
+/* Every setting the pixel stage reads has to appear here, or flipping one
+   silently hands back the previous result. The caller uses it too, to know
+   whether a run will redo that stage or coast on the memo. */
+function pixelKey(w, h, o) {
+  return [w, h, o.alphaThreshold, o.short, o.tolerance, o.limit,
+          o.algorithm, o.lambda].join("/");
+}
+
 function convert(data, w, h, o, memo) {
   const px = STUD_CM / o.pixelsPerStud;      // world cm covered by one pixel
   const scale = px / 2;                      // 2cm is the 1x pixel these settings were tuned at
 
   /* Reading and packing the pixels is the slow half and only a few settings
      touch it, so hand in a memo object and changing a material stays instant. */
-  // every setting the pixel stage reads has to appear here, or flipping one
-  // silently hands back the previous result
-  const key = [w, h, o.alphaThreshold, o.short, o.tolerance, o.limit,
-               o.algorithm, o.lambda].join("/");
+  const key = pixelKey(w, h, o);
   let shown, tags, chunks, rmse, maxErr, runs;
   if (memo && memo.key === key && memo.data === data) {
     ({ shown, tags, chunks, rmse, maxErr, runs } = memo);
@@ -1149,7 +1170,7 @@ function convert(data, w, h, o, memo) {
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { convert, encode, readCells, planAnchors, buildSave, makePrefab, EM, BLOCK, BR, RIGHT_X };
+  module.exports = { convert, encode, readCells, planAnchors, buildSave, makePrefab, pixelKey, EM, BLOCK, BR, RIGHT_X };
 }
 // ===== CORE END =====
 
@@ -1158,6 +1179,8 @@ const $ = id => document.getElementById(id);
 const state = {
   bitmap: null, name: "image", data: null, w: 0, h: 0,
   result: null, zoom: 1, mode: "pixels", showOriginal: false,
+  perPixel: 3e-3,  // ms per pixel, replaced by the first real measurement
+  runToken: 0,
   raster: null,    // {key, data} so a component tweak does not re-rasterise
   memo: {},        // convert's cache of the pixel stage
   pps: 5,          // pixels per stud, the only thing that sets resolution
@@ -1267,6 +1290,7 @@ $("clear").addEventListener("click", () => {
 });
 
 /* ---- pipeline */
+const BUSY_ABOVE_MS = 400;      // below this the marker would only flicker
 let pending = null;
 function run() {
   clearTimeout(pending);
@@ -1306,20 +1330,40 @@ function doRun() {
   }
   state.data = data;
 
-  try {
-    state.result = convert(data, w, h, o, state.memo);
-    const n = state.result.outside;
-    setMessage(n
-      ? n + " of " + state.result.anchors.length + " anchor micros could not fit inside the picture and " +
-        "stick out past its edge. The text still lands correctly; only the invisible micros are outside. " +
-        "Lower pixels per stud, or make the picture bigger, to give them room."
-      : "", "warn");
-  } catch (err) {
-    state.result = null;
-    setMessage(err.message, "bad");
+  /* A slow run blocks everything, so put a marker up first and let the browser
+     paint one frame before starting. The estimate is last run's cost per pixel,
+     which adapts to the machine, and a run the memo will answer costs nothing.
+     No progress bar: the work is one call and slicing it would be a rewrite. */
+  const heavy = state.memo.key !== pixelKey(w, h, o) &&
+                w * h * state.perPixel > BUSY_ABOVE_MS;
+  const token = ++state.runToken;
+  if (!heavy) return finish();
+  $("busy").hidden = false;
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (token === state.runToken) finish();       // a newer run has taken over
+    $("busy").hidden = true;
+  }));
+
+  function finish() {
+    try {
+      const t0 = Date.now();
+      state.result = convert(data, w, h, o, state.memo);
+      const spent = Date.now() - t0;
+      if (spent > 40) state.perPixel = spent / (w * h);   // only a real run tells us much
+      const n = state.result.outside;
+      setMessage(n
+        ? n + " of " + state.result.anchors.length + " anchor micros could not fit inside the picture and " +
+          "stick out past its edge. The text still lands correctly; only the invisible micros are outside. " +
+          "Lower pixels per stud, or make the picture bigger, to give them room."
+        : "", "warn");
+    } catch (err) {
+      state.result = null;
+      setMessage(err.message, "bad");
+    }
+    paint();
+    stats();
+    $("busy").hidden = true;
   }
-  paint();
-  stats();
 }
 
 function stats() {
