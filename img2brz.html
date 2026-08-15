@@ -241,6 +241,10 @@ kbd{font-family:var(--mono); background:#fff; border:1px solid var(--line); padd
         <label for="lam">Quality <span class="hint" id="lamOut">PELT penalty 0.1</span></label>
         <input type="range" id="lam" min="0" max="100" step="1" value="100">
       </div>
+      <div class="row">
+        <label for="overlap">Overlap pixels <span class="hint">covers the game's depth offset gaps</span></label>
+        <input type="checkbox" id="overlap" checked>
+      </div>
     </div>
 
     <div class="panel">
@@ -302,8 +306,11 @@ kbd{font-family:var(--mono); background:#fff; border:1px solid var(--line); padd
           </select>
         </div>
         <div class="row">
-          <label for="overlap">Overlap pixels <span class="hint">covers the game's depth offset gaps</span></label>
-          <input type="checkbox" id="overlap" checked>
+          <label for="hex4">Short color tags <span class="hint">4 bits per channel, usually a loss</span></label>
+          <input type="checkbox" id="hex4">
+        </div>
+        <div class="row overlapRow">
+          <label>Overlap pixels <span class="hint">set in the Pixels panel</span></label>
         </div>
         <div class="row child overlapRow">
           <label for="overlapCm">Overlap at most (cm)</label>
@@ -312,10 +319,6 @@ kbd{font-family:var(--mono); background:#fff; border:1px solid var(--line); padd
         <div class="row child overlapRow">
           <label for="overlapPct">Overlap at most (%)</label>
           <input type="number" id="overlapPct" min="0" max="50" step="0.5" value="5">
-        </div>
-        <div class="row">
-          <label for="hex4">Short color tags <span class="hint">4 bits per channel, usually a loss</span></label>
-          <input type="checkbox" id="hex4">
         </div>
         <div class="row">
           <label for="showAnchors">Leave anchor micros visible <span class="hint">for debugging</span></label>
@@ -818,7 +821,7 @@ function encode(cells, palette, rowEnd, w, h, limit, short) {
 }
 
 /* Text right runs along world -X, up along world +Z. */
-const VERSION = "1.11.0";
+const VERSION = "1.11.1";
 
 /* Glyph metrics, fitted to the calibration. The block glyph is drawn
    LineHeight * 2/1.59375 across, and one unit of Kerning or LineSpacing moves
