@@ -290,8 +290,8 @@ certain angles, but otherwise the image dimensions would be exact.">?</span>
         </select>
       </div>
       <div class="row" id="rowSlider">
-        <label for="slider">Material intensity <span class="hint" id="sliderOut">10</span></label>
-        <input type="range" id="slider" min="1" max="10" step="1" value="10">
+        <label for="slider">Material intensity <span class="hint" id="sliderOut">1</span></label>
+        <input type="range" id="slider" min="1" max="10" step="1" value="1">
       </div>
       <div class="row child graffiti">
         <label for="gDepth">Depth limit <span class="hint">cm</span></label>
@@ -834,7 +834,7 @@ function encode(cells, palette, rowEnd, w, h, limit, short) {
 }
 
 /* Text right runs along world -X, up along world +Z. */
-const VERSION = "1.12.2";
+const VERSION = "1.12.3";
 
 /* Glyph metrics, fitted to the calibration. The block glyph is drawn
    LineHeight * 2/1.59375 across, and one unit of Kerning or LineSpacing moves
