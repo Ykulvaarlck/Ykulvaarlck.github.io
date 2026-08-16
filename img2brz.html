@@ -834,7 +834,7 @@ function encode(cells, palette, rowEnd, w, h, limit, short) {
 }
 
 /* Text right runs along world -X, up along world +Z. */
-const VERSION = "1.12.4";
+const VERSION = "1.12.5";
 
 /* Glyph metrics, fitted to the calibration. The block glyph is drawn
    LineHeight * 2/1.59375 across, and one unit of Kerning or LineSpacing moves
@@ -1737,11 +1737,13 @@ wheelable("lam", showLam, 1);
 showAlgo();
 $("tol").addEventListener("input", showTol);
 
-/* Wheel over a slider nudges it by `grain`, holding shift for ten of those.
-   Values land on the grain's own grid, except at the very ends, which stay
-   reachable. The listener has to be non-passive to keep the page from
-   scrolling under it. */
-function wheelable(id, after, grain) {
+/* Wheel over a field nudges it by `grain`, holding shift for ten of those and
+   ctrl for `fine` where a field has one, which also gives it the ctrl-arrow
+   keys. Values land on the grid of whichever step is in play, except at the
+   very ends, which stay reachable. The wheel listener has to be non-passive,
+   both to keep the page from scrolling under it and to stop ctrl-wheel
+   zooming the page. */
+function wheelable(id, after, grain, fine) {
   const el = $(id);
   const g = grain || +el.step || 1;
   // an absent min or max reads as "", and +"" is 0, which would clamp every
@@ -1750,25 +1752,33 @@ function wheelable(id, after, grain) {
     const v = parseFloat(raw);
     return Number.isFinite(v) ? v : fallback;
   };
-  el.addEventListener("wheel", e => {
-    e.preventDefault();
+  const move = (up, e) => {
     const min = bound(el.min, -Infinity), max = bound(el.max, Infinity);
     const v = bound(el.value, min === -Infinity ? 0 : min);
+    const step = fine && (e.ctrlKey || e.metaKey) ? fine : g;
     const n = e.shiftKey ? 10 : 1;
     // step to the nth grid point in that direction, so an off-grid value
     // lands on the grid rather than staying off it
-    const at = v / g;
-    const raw = e.deltaY < 0 ? (Math.floor(at + 1e-9) + n) * g : (Math.ceil(at - 1e-9) - n) * g;
+    const at = v / step;
+    const raw = up ? (Math.floor(at + 1e-9) + n) * step : (Math.ceil(at - 1e-9) - n) * step;
     const next = +Math.min(max, Math.max(min, raw)).toFixed(6);
     if (next === v) return;
     el.value = next;
     after();
-  }, { passive: false });
+  };
+  el.addEventListener("wheel", e => { e.preventDefault(); move(e.deltaY < 0, e); }, { passive: false });
+  el.addEventListener("keydown", e => {
+    // the browser's own arrow stepping already covers the coarse case
+    if (!fine || !(e.ctrlKey || e.metaKey)) return;
+    if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+    e.preventDefault();
+    move(e.key === "ArrowUp", e);
+  });
 }
 wheelable("alpha", showAlpha, 16);
 wheelable("tol", showTol);
-wheelable("pps", applyPps, 1);
-wheelable("down", applyFactor, 1);
+wheelable("pps", applyPps, 1, 0.01);
+wheelable("down", applyFactor, 1, 0.01);
 ["smooth", "hex4", "limit", "baseX", "baseY", "lineHeight", "lineOffset", "kerning",
  "font", "showAnchors", "gDepth", "gAngle", "gLayer", "overlapCm", "overlapPct", "baseZ"].forEach(id => {
   $(id).addEventListener("input", run);
