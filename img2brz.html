@@ -189,12 +189,11 @@ kbd{font-family:var(--mono); background:#fff; border:1px solid var(--line); padd
 
   <div class="panel notes">
     <h2>How it works</h2>
-    <p>Width and height set how big the picture is drawn, not how many pixels it has: they change the text size and leave the resolution alone. Pixels per stud is the resampling control, and Reset puts it back to one output pixel per source pixel at the current width.</p>
-    <p>Text reads along world +X and stacks up +Z, so the picture hangs in the XZ plane on one Y, readable from the +Y side. Anchors sit on a 2cm grid over the picture. The layout takes as many columns as it needs to fit one anchor per component in the rows available, and each anchor wants the row its text starts on, mapped across the whole picture height. Each takes the first cell of the row it wants, or the cell after the previous anchor when that row is already taken, so they stay spread over the picture instead of piling up wherever the detail is, and the first one always lands on the top left cell. Each carries the offset that puts its text back where it belongs. If a picture is too small to hold one micro per component they spill out, and the Output panel says how many.</p>
-    <p>The game nudges each pixel in depth so they do not fight over the same plane, and that nudge leaves hairline gaps between them. Overlapping draws each glyph a little larger than its pixel while the advance stays exactly one pixel, covering the gaps without the picture drifting, and line height, line spacing and letter spacing all move to suit with what was actually written shown under each. The nudge is a fixed distance, so the distance limit is normally the one that decides; the share is there for pixels small enough that a fixed overlap would swamp them, and whichever comes out smaller is used.</p>
+    <p>Width and height set how big the picture is drawn, not how many pixels it has: they change the text size and leave the resolution alone. "Pixels per stud"/"Downsample factor" let you downsample the image, and "Reset" puts it back at full resolution.</p>
 
-    <p>Merging nudges each pixel onto its neighbors' color where the shift stays under the tolerance, in reading order and wrapping across rows exactly as the color tag does, which turns scattered near-identical pixels into one long run and one tag. The run re-centers itself on everything it has swallowed rather than sticking with the color it opened on, and nothing is ever moved further than the tolerance: 1 is around four steps of 8-bit gray and is hard to see, while 2 flattens film grain and faint texture. On a noisy photograph it typically cuts the character count by half or more.</p>
-    <p>Every brick is a 2cm cube on a 2cm grid, so the box they cover is a whole number of cells, floored rather than rounded up. The picture's top left corner is pinned to that box's corner, and whatever does not divide evenly, always under 2cm, spills past the bottom and right edges instead of leaving part of the box empty. The red brick starts in that corner, grows upward until something stops it, and if only the top edge did, grows leftward as well, so it ends up filling everything the anchors are not using.</p>
+    <p>Pixels get turned into text components on bricks, packed on the left side of the prefab. They are placed approximately where the pixels themselves lie in-world. When the selected size is not a multiple of micro in size, the image slightly extends outside the prefab on the bottom and right sides. An invisible red brick is added as padding on the right, to make the prefab's size match the image's.</p>
+
+    <p>Lowering the quality merges adjacent pixels' colors, using fewer color tags and allowing you to save on bricks. The PELT algorithm is used to pick the best-looking way to do this, depending on the quality.</p>
   </div>
   </div>
 
@@ -835,7 +834,7 @@ function encode(cells, palette, rowEnd, w, h, limit, short) {
 }
 
 /* Text right runs along world -X, up along world +Z. */
-const VERSION = "1.12.1";
+const VERSION = "1.12.2";
 
 /* Glyph metrics, fitted to the calibration. The block glyph is drawn
    LineHeight * 2/1.59375 across, and one unit of Kerning or LineSpacing moves
