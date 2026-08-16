@@ -834,7 +834,7 @@ function encode(cells, palette, rowEnd, w, h, limit, short) {
 }
 
 /* Text right runs along world -X, up along world +Z. */
-const VERSION = "1.12.3";
+const VERSION = "1.12.4";
 
 /* Glyph metrics, fitted to the calibration. The block glyph is drawn
    LineHeight * 2/1.59375 across, and one unit of Kerning or LineSpacing moves
@@ -1218,6 +1218,7 @@ const $ = id => document.getElementById(id);
 const state = {
   bitmap: null, name: "image", data: null, w: 0, h: 0,
   result: null, zoom: 1, mode: "pixels", showOriginal: false,
+  factor: 1,       // the downsample asked for, which rounding may not grant exactly
   perPixel: 3e-3,  // ms per pixel, replaced by the first real measurement
   runToken: 0,
   raster: null,    // {key, data} so a component tweak does not re-rasterise
@@ -1291,6 +1292,7 @@ function loadFile(file) {
     $("stage").classList.add("on");
     state.raster = null; state.memo = {};
     state.resW = bm.width; state.resH = bm.height;
+    state.factor = 1;
     setPps(5);                                        // five pixels to the stud
     showStuds();
     showFactor();
@@ -1612,8 +1614,19 @@ $("lockAspect").addEventListener("change", () => { if (state.bitmap) { showStuds
    so neither field goes past the source resolution. Width and height are
    untouched by both: they hold the pixel count fixed, which is why they never
    move the factor. */
-const showFactor = () =>
-  $("down").value = +(state.bitmap ? state.bitmap.width / state.resW : 1).toFixed(3);
+/* The factor asked for is kept as asked for. Reading it back off the pixel
+   count would rewrite it to whatever the rounding produced, so on a 117 wide
+   image a typed 2 resamples to 59 and comes back as 1.983, and an integer
+   factor becomes untypable. The hint carries the effective one when the
+   source does not divide evenly. */
+const effectiveFactor = () => state.bitmap ? state.bitmap.width / state.resW : 1;
+function showFactor() {
+  $("down").value = +state.factor.toFixed(3);
+  const real = effectiveFactor();
+  $("downOut").textContent = Math.abs(real - state.factor) < 5e-4
+    ? "source pixels per output pixel"
+    : "source pixels per output pixel, " + (+real.toFixed(3)) + " after rounding";
+}
 
 function applyPps() {
   const v = parseFloat($("pps").value);
@@ -1625,6 +1638,7 @@ function applyPps() {
   state.pps = Math.min(Math.max(v, 1), ceiling);
   state.resW = Math.max(1, Math.round(w * state.pps));
   state.resH = Math.max(1, Math.round(h * state.pps));
+  state.factor = effectiveFactor();      // the density chose it, so it is what it is
   showFactor();
   run();
 }
@@ -1636,7 +1650,8 @@ function applyFactor() {
      back off already-rounded pixel counts loses a row on the return trip. */
   const stretch = locked() ? state.bitmap.height / state.bitmap.width
                            : state.resH / state.resW;
-  state.resW = Math.max(1, Math.round(state.bitmap.width / Math.max(1, k)));
+  state.factor = Math.max(1, k);
+  state.resW = Math.max(1, Math.round(state.bitmap.width / state.factor));
   state.resH = Math.max(1, Math.round(state.resW * stretch));
   setPps(state.resW / w);
   run();
