@@ -2,6 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+
+<!-- ==================== version ==================== -->
+<script>var IMG2BRZ_VERSION = "1.12.6";</script>
+<!-- ================================================= -->
+
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>img2brz - image to Brickadia text display</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -834,7 +839,9 @@ function encode(cells, palette, rowEnd, w, h, limit, short) {
 }
 
 /* Text right runs along world -X, up along world +Z. */
-const VERSION = "1.12.5";
+/* Set once at the top of the file. Outside a browser, where that script has
+   not run, this reads as "dev". */
+const VERSION = typeof IMG2BRZ_VERSION === "string" ? IMG2BRZ_VERSION : "dev";
 
 /* Glyph metrics, fitted to the calibration. The block glyph is drawn
    LineHeight * 2/1.59375 across, and one unit of Kerning or LineSpacing moves
