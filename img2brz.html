@@ -160,7 +160,7 @@ kbd{font-family:var(--mono); background:#fff; border:1px solid var(--line); padd
       <h2>Image</h2>
       <div id="drop" tabindex="0" role="button" aria-label="Choose an image">
         <strong>Drop an image here</strong>
-        <span>or click to pick one. PNG with alpha gives you transparent pixels.</span>
+        <span>or paste one, or click to pick one. PNG with alpha gives you transparent pixels.</span>
       </div>
       <div id="stage">
         <div class="bar" style="margin:0 0 10px">
@@ -835,7 +835,7 @@ function encode(cells, palette, rowEnd, w, h, limit, short) {
 }
 
 /* Text right runs along world -X, up along world +Z. */
-const VERSION = "1.11.2";
+const VERSION = "1.12.0";
 
 /* Glyph metrics, fitted to the calibration. The block glyph is drawn
    LineHeight * 2/1.59375 across, and one unit of Kerning or LineSpacing moves
@@ -1265,10 +1265,11 @@ function opts() {
 /* ---- loading */
 function loadFile(file) {
   if (!file || !file.type.startsWith("image/")) return;
-  state.name = file.name.replace(/\.[^.]+$/, "");
+  const named = (file.name || "").replace(/\.[^.]+$/, "") || "pasted";
+  state.name = named;
   createImageBitmap(file).then(bm => {
     state.bitmap = bm;
-    $("fileName").textContent = file.name + "  " + bm.width + "x" + bm.height;
+    $("fileName").textContent = (file.name || "pasted image") + "  " + bm.width + "x" + bm.height;
     $("drop").style.display = "none";
     $("stage").classList.add("on");
     state.raster = null; state.memo = {};
@@ -1296,6 +1297,21 @@ function pick() {
   if (ev === "dragleave" && e.relatedTarget) return;
   $("drop").classList.remove("hot");
 }));
+/* Anything pasted with an image on the clipboard loads it, wherever the focus
+   happens to be: pasting a picture into a number field does nothing useful
+   anyway, and only clipboards that actually carry one are intercepted. */
+document.addEventListener("paste", e => {
+  const items = e.clipboardData && e.clipboardData.items;
+  if (!items) return;
+  for (const item of items) {
+    if (item.kind !== "file" || !String(item.type).startsWith("image/")) continue;
+    const file = item.getAsFile();
+    if (!file) continue;
+    e.preventDefault();
+    loadFile(file);
+    return;
+  }
+});
 document.addEventListener("drop", e => {
   e.preventDefault();
   const f = e.dataTransfer.files && e.dataTransfer.files[0];
