@@ -124,6 +124,13 @@ hr.split{border:0; border-top:1px solid var(--line2); margin:12px 0 8px}
   font-family:var(--disp); font-size:11px; font-weight:700; line-height:1;
 }
 .warnicon[hidden]{display:none}
+.helpicon{
+  display:inline-flex; align-items:center; justify-content:center; cursor:help;
+  width:16px; height:16px; border-radius:50%; border:1px solid var(--line);
+  background:var(--panel); color:var(--muted);
+  font-family:var(--disp); font-size:11px; font-weight:700; line-height:1;
+}
+.helpicon:hover{border-color:var(--accent); color:var(--accent)}
 summary{cursor:pointer; font-family:var(--disp); font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted)}
 summary h2{display:inline; border:0; padding:0; margin:0}
 .panel details{border-top:0; margin-top:0; padding-top:0}
@@ -243,7 +250,14 @@ kbd{font-family:var(--mono); background:#fff; border:1px solid var(--line); padd
       </div>
       <div class="row">
         <label for="overlap">Overlap pixels <span class="hint">covers the game's depth offset gaps</span></label>
-        <input type="checkbox" id="overlap" checked>
+        <span style="display:flex; gap:8px; align-items:center">
+          <span class="helpicon" role="img" title="Pixel overlapping can change the image dimensions
+by around 0.01% due to rounding errors in the game.
+
+Disabling it can produce tiny gaps between the pixels at
+certain angles, but otherwise the image dimensions would be exact.">?</span>
+          <input type="checkbox" id="overlap" checked>
+        </span>
       </div>
     </div>
 
@@ -821,7 +835,7 @@ function encode(cells, palette, rowEnd, w, h, limit, short) {
 }
 
 /* Text right runs along world -X, up along world +Z. */
-const VERSION = "1.11.1";
+const VERSION = "1.11.2";
 
 /* Glyph metrics, fitted to the calibration. The block glyph is drawn
    LineHeight * 2/1.59375 across, and one unit of Kerning or LineSpacing moves
