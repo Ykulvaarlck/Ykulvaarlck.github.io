@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "1.13.0";</script>
+<script>var IMG2BRZ_VERSION = "1.13.1";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/brs-js@3.7.3/dist/dist.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/brs-js@4.1.0/dist/dist.js"></script>
 <style>
 :root{
   --paper:#e8e9e3; --panel:#f7f7f3; --ink:#191d1b; --muted:#69716d;
@@ -260,7 +260,7 @@ by around 0.01% due to rounding errors in the game.
 
 Disabling it can produce tiny gaps between the pixels at
 certain angles, but otherwise the image dimensions would be exact.">?</span>
-          <input type="checkbox" id="overlap" checked>
+          <input type="checkbox" id="overlap">
         </span>
       </div>
     </div>
@@ -354,7 +354,7 @@ certain angles, but otherwise the image dimensions would be exact.">?</span>
         </div>
         <div class="row">
           <label for="lineHeight">Line height <span class="hint">at 1x, scales with pixel size</span></label>
-          <input type="number" id="lineHeight" step="0.00001" value="1.59375">
+          <input type="number" id="lineHeight" step="0.00001" value="1.52">
           <span class="actual" id="lhActual"></span>
         </div>
         <div class="row">
@@ -369,7 +369,7 @@ certain angles, but otherwise the image dimensions would be exact.">?</span>
         </div>
         <div class="row">
           <label for="baseY">Base Y offset at 1x <span class="hint">scales with pixel size</span></label>
-          <input type="number" id="baseY" step="0.0001" value="-0.2297">
+          <input type="number" id="baseY" step="0.000001" value="-0.260254">
         </div>
         <div class="row">
           <label for="baseX">Base X offset <span class="hint">added as-is</span></label>
@@ -851,11 +851,13 @@ function encode(cells, palette, rowEnd, w, h, limit, short) {
    not run, this reads as "dev". */
 const VERSION = typeof IMG2BRZ_VERSION === "string" ? IMG2BRZ_VERSION : "dev";
 
-/* Glyph metrics, fitted to the calibration. The block glyph is drawn
-   LineHeight * 2/1.59375 across, and one unit of Kerning or LineSpacing moves
-   the advance by a thirty-second of that. Both fall out of the two settings
-   that are known to work at 1x: 1.59375 / -6 / 0 draws a glyph exactly one
-   pixel wide with no overlap, and 1.6458 / -7 / -1 overlaps slightly.
+/* Glyph metrics. The block glyph is drawn LineHeight * 2/(calibrated line
+   height) across, and one unit of Kerning or LineSpacing moves the advance by
+   a thirty-second of that. The thirty-second was fitted against the game's
+   older text scaling (1.59375 / -6 / 0 exact, 1.6458 / -7 / -1 overlapping);
+   the game has since dropped the depth jitter overlap existed to cover and
+   rescaled text to 1.52 at 1x, so overlap is off by default and the constant
+   is unverified against the new scaling.
 
    Overlapping means drawing each glyph a little larger than its pixel while
    holding the advance at exactly one pixel, so the seams are covered without
@@ -1279,7 +1281,7 @@ function opts() {
     baseX: +$("baseX").value || 0,
     baseZ: +$("baseZ").value || 0,
     baseY: +$("baseY").value || 0,
-    lineHeight: +$("lineHeight").value || 1.59375,
+    lineHeight: +$("lineHeight").value || 1.52,
     lineOffset: +$("lineOffset").value || 0,
     kerning: +$("kerning").value || 0,
     overlapCm: $("overlap").checked ? Math.max(0, +$("overlapCm").value || 0) : 0,
