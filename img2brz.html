@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "1.15.4";</script>
+<script>var IMG2BRZ_VERSION = "1.15.5";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -60,8 +60,18 @@ main{display:grid; grid-template-columns:400px minmax(0,1fr); gap:16px; padding:
 .panel{background:var(--bg-primary); border-radius:var(--r-md); padding:0 14px 14px; overflow:hidden}
 .panel + .panel{margin-top:16px}
 #left > .panel{margin-top:0}
-.output .stats{max-width:420px}
-.output #save{max-width:420px}
+/* what matters on the left, the technical numbers on the right; stacked with
+   a rule between them where the panel is too narrow for two columns */
+.output{container-type:inline-size}
+.statcols{display:grid; grid-template-columns:1fr 1fr}
+.statcols > dl{align-content:start}
+.statcols > dl:first-child{padding-right:20px}
+.statcols > dl + dl{padding-left:20px; border-left:2px solid var(--el-header)}
+@container (max-width:560px){
+  .statcols{grid-template-columns:1fr}
+  .statcols > dl:first-child{padding-right:0}
+  .statcols > dl + dl{padding:10px 0 0; border-left:0; border-top:2px solid var(--el-header); margin-top:10px}
+}
 /* the heading is the header band across the top of the panel */
 .panel h2, .panel details > summary{
   font-family:var(--font); font-size:18px; font-weight:700; letter-spacing:.04em; text-transform:uppercase;
@@ -156,7 +166,6 @@ input[type=range]:disabled{opacity:.5; cursor:default}
 .seg button{height:28px; border-radius:6px; background:transparent}
 .seg button[aria-pressed=true]{background:var(--info); color:#fff}
 dl.stats{display:grid; grid-template-columns:auto 1fr; gap:4px 14px; margin:0}
-dl.stats hr{grid-column:1/-1; width:100%; margin:6px 0}
 dl.stats dt{color:var(--boring-fg)}
 dl.stats dd{margin:0; text-align:right; font-variant-numeric:tabular-nums; color:#fff}
 dl.stats > dt:nth-of-type(even), dl.stats > dt:nth-of-type(even) + dd{background:transparent}
@@ -222,15 +231,18 @@ kbd{font-family:var(--font); background:var(--el); color:#fff; border-radius:4px
 
     <div class="panel output">
       <h2>Output</h2>
-      <dl class="stats" id="stats">
+      <div class="statcols">
+      <dl class="stats">
         <dt>Resolution</dt><dd id="sRes">-</dd>
         <dt>Dimensions</dt><dd id="sStuds">-</dd>
         <dt>Text bricks</dt><dd id="sBricks">-</dd>
-        <hr class="split">
+      </dl>
+      <dl class="stats">
         <dt>Bytes</dt><dd id="sChars">-</dd>
         <dt>Color tags</dt><dd id="sTags">-</dd>
         <dt>Color error (avg / max)</dt><dd id="sErr">-</dd>
       </dl>
+      </div>
       <div id="msg"></div>
       <div style="margin-top:12px"><button class="primary" id="save" disabled>Save .brz</button></div>
     </div>
