@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "1.15.2";</script>
+<script>var IMG2BRZ_VERSION = "1.15.3";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -84,9 +84,12 @@ details[open] > summary::before{transform:rotate(90deg)}
 #stage{display:none}
 #stage.on{display:block}
 #busy{
-  position:absolute; top:10px; left:50%; transform:translateX(-50%);
-  display:flex; align-items:center; gap:8px; padding:6px 14px; border-radius:16px;
-  background:var(--info); color:#fff; font-size:13px; letter-spacing:.06em; text-transform:uppercase;
+  /* centered on the window rather than the preview, which may be scrolled, or
+     off screen entirely while an option further down is being changed */
+  position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); z-index:10;
+  display:flex; align-items:center; gap:10px; padding:12px 22px; border-radius:24px;
+  box-shadow:0 4px 20px #0008; pointer-events:none;
+  background:var(--info); color:#fff; font-size:16px; letter-spacing:.06em; text-transform:uppercase;
 }
 #busy[hidden]{display:none}
 .ring{width:12px; height:12px; border-radius:50%; border:2px solid #fff6; border-top-color:#fff;
