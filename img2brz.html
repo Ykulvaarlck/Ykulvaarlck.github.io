@@ -4,140 +4,167 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "1.14.1";</script>
+<script>var IMG2BRZ_VERSION = "1.15.0";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>img2brz - image to Brickadia text display</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/brs-js@4.1.0/dist/dist.js"></script>
 <style>
+/* Brickadia web UI look, transcribed from omegga's frontend theme
+   (brickadia-community/omegga, frontend/src/css/theme.scss and the button,
+   input, toggle and header components), the same palette heightmap2brz's
+   egui theme copies. Surfaces follow that theme's ladder: page darker than
+   panels, panel headers darkest. */
+@font-face{font-family:"Glacial Indifference"; font-weight:400;
+  src:url("https://cdn.jsdelivr.net/gh/brickadia-community/heightmap2brz@master/assets/fonts/GlacialIndifferenceRegular.ttf") format("truetype")}
+@font-face{font-family:"Glacial Indifference"; font-weight:700;
+  src:url("https://cdn.jsdelivr.net/gh/brickadia-community/heightmap2brz@master/assets/fonts/GlacialIndifferenceBold.ttf") format("truetype")}
 :root{
-  --paper:#e8e9e3; --panel:#f7f7f3; --ink:#191d1b; --muted:#69716d;
-  --line:#c7cbc1; --line2:#dfe2d9; --accent:#0f7d74; --accent-soft:#d7ebe8;
-  --warn:#a8560f; --warn-soft:#f6e6d2; --bad:#a32b1c;
-  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
-  --disp:"Space Grotesk",system-ui,sans-serif;
+  --bg-primary:#1b2f4a; --bg-primary-alt:#182b44; --bg-secondary:#131d30;
+  --bg-secondary-alt:#111a2b; --bg-header:#091021;
+  --text:#cdd8e6; --boring-fg:#a7bbce; --button-fg:#fff; --inverted-fg:#1a2848;
+  --title:#f2f6fc; --outline:#06142b;
+  --main:#5da93d; --main-hover:#8dc377; --main-pressed:#41772b;
+  --info:#009bee; --info-hover:#4cb9f3; --info-pressed:#007da7;
+  --error:#e02d2d; --error-hover:#e96c6c; --error-pressed:#9d2020;
+  --warn:#ffa10b; --warn-hover:#ffbd54; --warn-pressed:#b37108;
+  --el:#455a7e; --el-hover:#5e7190; --el-pressed:#263f61; --el-header:#162841;
+  --r-sm:8px; --r-md:12px; --el-h:32px;
+  --font:"Glacial Indifference",system-ui,sans-serif;
+  --mono:ui-monospace,Menlo,Consolas,monospace;
+  /* names the page's markup and scripts still refer to */
+  --accent:var(--info); --muted:var(--boring-fg); --line:var(--el); --line2:var(--el-header);
 }
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
-body{
-  background:var(--paper); color:var(--ink); font-family:var(--mono);
-  font-size:13px; line-height:1.5;
-  background-image:radial-gradient(var(--line2) 1px, transparent 1px);
-  background-size:10px 10px; background-position:-1px -1px;
-}
-a{color:var(--accent)}
-header{
-  border-bottom:2px solid var(--ink); background:var(--paper);
-  padding:18px 22px 14px; display:flex; align-items:baseline; gap:16px; flex-wrap:wrap;
-}
-h1{font-family:var(--disp); font-weight:700; font-size:22px; margin:0; letter-spacing:-.02em}
-h1 span{color:var(--accent)}
-.brand{display:flex; flex-direction:column; gap:1px}
-.ver{font-size:10px; letter-spacing:.14em; color:var(--muted)}
-header p{margin:0; color:var(--muted); max-width:62ch}
-main{display:grid; grid-template-columns:minmax(0,1fr) 380px; gap:22px; padding:22px; align-items:start}
-/* the left column is its own stack rather than two grid rows: a grid item
-   spanning both rows hands its extra height to every row it spans, so
-   opening Advanced used to push the notes down with it */
-#left{display:flex; flex-direction:column; gap:16px; min-width:0}
+body{background:var(--bg-secondary); color:var(--text); font-family:var(--font); font-weight:700; font-size:15px; line-height:1.35}
+a{color:var(--info)}
+header{background:var(--bg-header); padding:14px 22px; display:flex; align-items:baseline; gap:16px; flex-wrap:wrap}
+h1{font-family:var(--font); font-weight:700; font-size:28px; margin:0; color:var(--title); letter-spacing:.01em;
+  text-shadow:-2px -2px 0 var(--outline),2px -2px 0 var(--outline),-2px 2px 0 var(--outline),2px 2px 0 var(--outline),0 2px 0 var(--outline),0 -2px 0 var(--outline),2px 0 0 var(--outline),-2px 0 0 var(--outline)}
+h1 span{color:var(--main-hover)}
+.brand{display:flex; flex-direction:column; gap:2px}
+.ver{font-size:12px; letter-spacing:.08em; color:var(--boring-fg)}
+main{display:grid; grid-template-columns:400px minmax(0,1fr); gap:16px; padding:16px; align-items:start}
+/* options on the left, as the game opens its menus on the left of the screen */
+#settings{grid-column:1; grid-row:1}
+#left{grid-column:2; grid-row:1; display:flex; flex-direction:column; gap:16px; min-width:0}
 .notes{align-self:flex-start; width:fit-content; max-width:100%}
 @media (max-width:940px){
   main{grid-template-columns:minmax(0,1fr)}
-  /* let the three panels stack directly, so the notes can be ordered last */
+  #settings,#left{grid-column:auto; grid-row:auto}
   #left{display:contents}
   #work{order:1} #settings{order:2} .notes{order:3}
 }
-.panel{background:var(--panel); border:1px solid var(--line); padding:14px}
+.panel{background:var(--bg-primary); border-radius:var(--r-md); padding:0 14px 14px; overflow:hidden}
 .panel + .panel{margin-top:16px}
-.panel h2{
-  font-family:var(--disp); font-size:11px; font-weight:700; letter-spacing:.14em;
-  text-transform:uppercase; margin:0 0 10px; color:var(--muted);
-  border-bottom:1px solid var(--line2); padding-bottom:7px;
+/* the heading is the header band across the top of the panel */
+.panel h2, .panel details > summary{
+  font-family:var(--font); font-size:18px; font-weight:700; letter-spacing:.04em; text-transform:uppercase;
+  color:#fff; background:var(--bg-header); margin:0 -14px 12px; padding:0 14px; height:42px;
+  display:flex; align-items:center; border:0;
 }
+.panel details > summary h2{background:none; margin:0; padding:0; height:auto}
+.panel details:not([open]) > summary{margin-bottom:-14px}
+summary{cursor:pointer; list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"\25B8"; margin-right:10px; color:var(--boring-fg); transition:transform .15s}
+details[open] > summary::before{transform:rotate(90deg)}
 #drop{
-  border:2px dashed var(--line); background:
-    repeating-conic-gradient(#00000008 0% 25%, transparent 0% 50%) 0 0/16px 16px, var(--panel);
+  border:3px dashed var(--el); border-radius:var(--r-md); background:var(--bg-secondary-alt);
   min-height:260px; display:flex; flex-direction:column; align-items:center; justify-content:center;
-  gap:10px; text-align:center; padding:26px; cursor:pointer; color:var(--muted);
+  gap:8px; text-align:center; padding:26px; cursor:pointer; color:var(--boring-fg);
 }
-#drop.hot{border-color:var(--accent); background-color:var(--accent-soft); color:var(--ink)}
-#drop strong{font-family:var(--disp); font-size:16px; color:var(--ink); display:block}
+#drop.hot{border-color:var(--main); background:#1c3326; color:#fff}
+#drop strong{font-size:24px; color:#fff; display:block; text-transform:uppercase; letter-spacing:.03em}
 #stage{display:none}
 #stage.on{display:block}
 #busy{
   position:absolute; top:10px; left:50%; transform:translateX(-50%);
-  display:flex; align-items:center; gap:8px; padding:7px 12px;
-  background:var(--ink); color:#fff; font-size:12px; letter-spacing:.06em;
+  display:flex; align-items:center; gap:8px; padding:6px 14px; border-radius:16px;
+  background:var(--info); color:#fff; font-size:13px; letter-spacing:.06em; text-transform:uppercase;
 }
 #busy[hidden]{display:none}
-/* a transform animation keeps running on the compositor while the main thread
-   is busy, which is the whole point of it */
-.ring{
-  width:12px; height:12px; border-radius:50%; border:2px solid #fff6; border-top-color:#fff;
-  animation:spin .7s linear infinite; will-change:transform;
-}
+.ring{width:12px; height:12px; border-radius:50%; border:2px solid #fff6; border-top-color:#fff;
+  animation:spin .7s linear infinite; will-change:transform}
 @keyframes spin{ to{ transform:rotate(360deg) } }
 .canvaswrap{
-  position:relative; overflow:auto; max-height:60vh; border:1px solid var(--line);
-  background:repeating-conic-gradient(#00000010 0% 25%, transparent 0% 50%) 0 0/12px 12px, #fff;
+  position:relative; overflow:auto; max-height:60vh; border-radius:var(--r-sm);
+  background:repeating-conic-gradient(#ffffff0c 0% 25%, transparent 0% 50%) 0 0/12px 12px, var(--bg-secondary-alt);
 }
 canvas{display:block; image-rendering:pixelated; margin:0 auto}
 .bar{display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:10px}
+/* buttons: neutral blue-gray by default, green for the main action */
 button,.filebtn{
-  font-family:var(--mono); font-size:12px; font-weight:600; padding:7px 12px;
-  border:1px solid var(--ink); background:var(--panel); color:var(--ink); cursor:pointer;
+  font-family:var(--font); font-size:15px; font-weight:700; text-transform:uppercase; letter-spacing:.03em;
+  height:var(--el-h); padding:0 14px; border:0; border-radius:var(--r-sm);
+  background:var(--el); color:var(--boring-fg); cursor:pointer; user-select:none;
 }
-button:hover,.filebtn:hover{background:var(--accent-soft)}
-button:focus-visible,.filebtn:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
-button.primary{background:var(--accent); border-color:var(--accent); color:#fff; padding:10px 16px; font-size:13px; width:100%}
-button.primary:hover{background:#0b625b}
-button.primary:disabled{background:var(--line); border-color:var(--line); color:var(--muted); cursor:not-allowed}
-button.ghost{border-color:var(--line)}
-.row{display:grid; grid-template-columns:1fr auto; gap:8px; align-items:center; margin:7px 0}
-/* settings that only apply while the one above them is on */
-.row.child{padding-left:12px; border-left:2px solid var(--line2)}
-.row label{color:var(--ink)}
-.row .hint{color:var(--muted); font-size:11px; display:block}
+button:hover,.filebtn:hover{background:var(--el-hover); color:#fff}
+button:active,.filebtn:active{background:var(--el-pressed); padding-top:3px}
+button:focus-visible,.filebtn:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--info); outline-offset:2px}
+button.primary{background:var(--main); color:#fff; border-radius:16px; height:40px; font-size:20px; width:100%}
+button.primary:hover{background:var(--main-hover)}
+button.primary:active{background:var(--main-pressed)}
+button.primary:disabled{background:var(--main-pressed); opacity:.5; cursor:default}
+.row{display:grid; grid-template-columns:1fr auto; gap:8px; align-items:center; margin:8px 0}
+.row.child{padding-left:12px; border-left:3px solid var(--el-header)}
+.row label{color:var(--text)}
+.row .hint{color:var(--boring-fg); font-size:12px; font-weight:400; display:block; opacity:.85}
+/* inputs: blue-gray fill with dark text, lighter while focused */
 input[type=number],input[type=text],select{
-  font-family:var(--mono); font-size:12px; padding:5px 7px; border:1px solid var(--line);
-  background:#fff; color:var(--ink); width:110px;
+  font-family:var(--font); font-size:15px; font-weight:700; height:var(--el-h); padding:2px 10px;
+  border:0; border-radius:var(--r-sm); background:var(--el); color:#fff; width:110px;
 }
-input[type=text].wide{width:180px}
-input[type=range]{width:120px; accent-color:var(--accent)}
-input[type=checkbox]{accent-color:var(--accent); width:15px; height:15px}
-.seg{display:inline-flex; border:1px solid var(--line)}
-.seg button{border:0; padding:5px 10px; background:#fff}
-.seg button[aria-pressed=true]{background:var(--ink); color:#fff}
-dl.stats{display:grid; grid-template-columns:auto 1fr; gap:3px 14px; margin:0}
-dl.stats dt{color:var(--muted)}
-dl.stats dd{margin:0; text-align:right; font-variant-numeric:tabular-nums; font-weight:500}
-dl.stats dd b{font-weight:600}
-.note{border-left:3px solid var(--accent); background:var(--accent-soft); padding:8px 10px; margin-top:10px; font-size:12px}
-.note.warn{border-color:var(--warn); background:var(--warn-soft)}
-.note.bad{border-color:var(--bad); background:#f7dedb}
-details{border-top:1px solid var(--line2); margin-top:12px; padding-top:8px}
-hr.split{border:0; border-top:1px solid var(--line2); margin:12px 0 8px}
+input[type=number]:focus,input[type=text]:focus,select:focus{background:var(--el-hover); outline:none}
+select{cursor:pointer}
+input[type=text].wide{width:190px}
+/* toggles: red ring when off, green bar when on, sliding in a blue-gray track */
+input[type=checkbox]{
+  appearance:none; -webkit-appearance:none; margin:0; cursor:pointer; position:relative;
+  width:36px; height:28px; border-radius:var(--r-sm); background:var(--el);
+}
+input[type=checkbox]::after{
+  content:""; position:absolute; top:0; left:0; width:28px; height:28px; border-radius:var(--r-sm);
+  background:var(--error) radial-gradient(circle, transparent 3px, #fff 3.5px, #fff 6.5px, transparent 7px);
+  transition:left .15s ease-out, background-color .15s ease-out;
+}
+input[type=checkbox]:hover::after{background-color:var(--error-hover)}
+input[type=checkbox]:checked::after{
+  left:8px; background:var(--main) linear-gradient(#fff,#fff) center/4px 14px no-repeat;
+}
+input[type=checkbox]:checked:hover::after{background-color:var(--main-hover)}
+input[type=range]{-webkit-appearance:none; appearance:none; width:130px; height:28px; background:transparent; cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:8px; border-radius:4px; background:var(--el-pressed)}
+input[type=range]::-moz-range-track{height:8px; border-radius:4px; background:var(--el-pressed)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none; width:18px; height:24px; margin-top:-8px; border-radius:6px; background:var(--el-hover); border:0}
+input[type=range]::-moz-range-thumb{width:18px; height:24px; border-radius:6px; background:var(--el-hover); border:0}
+input[type=range]:hover::-webkit-slider-thumb{background:#7d8fae}
+input[type=range]:disabled{opacity:.5; cursor:default}
+.seg{display:inline-flex; gap:2px; background:var(--el-pressed); border-radius:var(--r-sm); padding:2px}
+.seg button{height:28px; border-radius:6px; background:transparent}
+.seg button[aria-pressed=true]{background:var(--info); color:#fff}
+dl.stats{display:grid; grid-template-columns:auto 1fr; gap:4px 14px; margin:0}
+dl.stats dt{color:var(--boring-fg)}
+dl.stats dd{margin:0; text-align:right; font-variant-numeric:tabular-nums; color:#fff}
+dl.stats > dt:nth-of-type(even), dl.stats > dt:nth-of-type(even) + dd{background:transparent}
+.note{border-left:4px solid var(--info); background:var(--bg-secondary-alt); border-radius:0 var(--r-sm) var(--r-sm) 0; padding:8px 12px; margin-top:10px; font-size:14px}
+.note.warn{border-color:var(--warn)}
+.note.bad{border-color:var(--error)}
+details{margin:0}
+hr.split{border:0; border-top:2px solid var(--el-header); margin:12px 0 8px}
 .warnicon{
   display:inline-flex; align-items:center; justify-content:center; cursor:help;
-  width:16px; height:16px; border-radius:50%; background:var(--warn); color:#fff;
-  font-family:var(--disp); font-size:11px; font-weight:700; line-height:1;
+  width:20px; height:20px; border-radius:6px; background:var(--warn); color:#fff;
+  font-size:13px; font-weight:700; line-height:1;
 }
 .warnicon[hidden]{display:none}
-summary{cursor:pointer; font-family:var(--disp); font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted)}
-summary h2{display:inline; border:0; padding:0; margin:0}
-.panel details{border-top:0; margin-top:0; padding-top:0}
-/* the rule goes on the summary, not the heading inside it: a block heading
-   drops below the disclosure marker instead of sitting beside it */
-.panel details[open] summary{margin-bottom:10px; border-bottom:1px solid var(--line2); padding-bottom:7px}
-.legend{display:flex; gap:12px; flex-wrap:wrap; color:var(--muted); font-size:11px; margin-top:8px}
-.swatch{display:inline-block; width:10px; height:10px; vertical-align:-1px; margin-right:4px; border:1px solid #0003}
-.notes p{margin:0 0 10px; max-width:78ch; color:var(--muted)}
+.legend{display:flex; gap:12px; flex-wrap:wrap; color:var(--boring-fg); font-size:13px; margin-top:8px}
+.swatch{display:inline-block; width:10px; height:10px; vertical-align:-1px; margin-right:4px; border-radius:3px}
+.notes p{margin:0 0 10px; max-width:78ch; color:var(--text); font-weight:400; font-size:15px; line-height:1.45}
 .notes p:last-child{margin-bottom:0}
-kbd{font-family:var(--mono); background:#fff; border:1px solid var(--line); padding:0 4px}
+kbd{font-family:var(--font); background:var(--el); color:#fff; border-radius:4px; padding:0 5px}
 </style>
 </head>
 <body>
