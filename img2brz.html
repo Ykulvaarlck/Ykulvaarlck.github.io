@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "1.15.0";</script>
+<script>var IMG2BRZ_VERSION = "1.15.1";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -50,15 +50,18 @@ main{display:grid; grid-template-columns:400px minmax(0,1fr); gap:16px; padding:
 /* options on the left, as the game opens its menus on the left of the screen */
 #settings{grid-column:1; grid-row:1}
 #left{grid-column:2; grid-row:1; display:flex; flex-direction:column; gap:16px; min-width:0}
-.notes{align-self:flex-start; width:fit-content; max-width:100%}
+
 @media (max-width:940px){
   main{grid-template-columns:minmax(0,1fr)}
   #settings,#left{grid-column:auto; grid-row:auto}
   #left{display:contents}
-  #work{order:1} #settings{order:2} .notes{order:3}
+  #work{order:1} #settings{order:2} .output{order:3} .notes{order:4}
 }
 .panel{background:var(--bg-primary); border-radius:var(--r-md); padding:0 14px 14px; overflow:hidden}
 .panel + .panel{margin-top:16px}
+#left > .panel{margin-top:0}
+.output .stats{max-width:420px}
+.output #save{max-width:420px}
 /* the heading is the header band across the top of the panel */
 .panel h2, .panel details > summary{
   font-family:var(--font); font-size:18px; font-weight:700; letter-spacing:.04em; text-transform:uppercase;
@@ -146,6 +149,7 @@ input[type=range]:disabled{opacity:.5; cursor:default}
 .seg button{height:28px; border-radius:6px; background:transparent}
 .seg button[aria-pressed=true]{background:var(--info); color:#fff}
 dl.stats{display:grid; grid-template-columns:auto 1fr; gap:4px 14px; margin:0}
+dl.stats hr{grid-column:1/-1; width:100%; margin:6px 0}
 dl.stats dt{color:var(--boring-fg)}
 dl.stats dd{margin:0; text-align:right; font-variant-numeric:tabular-nums; color:#fff}
 dl.stats > dt:nth-of-type(even), dl.stats > dt:nth-of-type(even) + dd{background:transparent}
@@ -161,6 +165,7 @@ hr.split{border:0; border-top:2px solid var(--el-header); margin:12px 0 8px}
 }
 .warnicon[hidden]{display:none}
 .legend{display:flex; gap:12px; flex-wrap:wrap; color:var(--boring-fg); font-size:13px; margin-top:8px}
+.legend[hidden]{display:none}
 .swatch{display:inline-block; width:10px; height:10px; vertical-align:-1px; margin-right:4px; border-radius:3px}
 .notes p{margin:0 0 10px; max-width:78ch; color:var(--text); font-weight:400; font-size:15px; line-height:1.45}
 .notes p:last-child{margin-bottom:0}
@@ -182,7 +187,6 @@ kbd{font-family:var(--font); background:var(--el); color:#fff; border-radius:4px
       <h2>Image</h2>
       <div id="drop" tabindex="0" role="button" aria-label="Choose an image">
         <strong>Paste/upload image here</strong>
-        <span>PNG with alpha gives you transparent pixels.</span>
       </div>
       <div id="stage">
         <div class="bar" style="margin:0 0 10px">
@@ -203,19 +207,36 @@ kbd{font-family:var(--font); background:var(--el); color:#fff; border-radius:4px
         <div class="bar"><span id="fileName" style="color:var(--muted)"></span></div>
         <div class="legend" id="legend" hidden>
           <span><i class="swatch" style="background:#0f7d74"></i>chunk boundary</span>
-          <span><i class="swatch" style="background:#a8560f"></i>anchor micro</span>
+          <span><i class="swatch" style="background:#a8560f"></i>anchor brick</span>
         </div>
       </div>
     </div>
   </section>
 
+    <div class="panel output">
+      <h2>Output</h2>
+      <dl class="stats" id="stats">
+        <dt>Resolution</dt><dd id="sRes">-</dd>
+        <dt>Dimensions</dt><dd id="sStuds">-</dd>
+        <dt>Text bricks</dt><dd id="sBricks">-</dd>
+        <dt id="sSideLabel">Bricks outside picture boundary</dt><dd id="sSide">-</dd>
+        <hr class="split">
+        <dt>Bytes</dt><dd id="sChars">-</dd>
+        <dt>Color tags</dt><dd id="sTags">-</dd>
+        <dt>Color error (avg / max)</dt><dd id="sErr">-</dd>
+      </dl>
+      <div id="msg"></div>
+      <div style="margin-top:12px"><button class="primary" id="save" disabled>Save .brz</button></div>
+    </div>
   <div class="panel notes">
-    <h2>How it works</h2>
+    <details>
+    <summary><h2>How it works</h2></summary>
     <p>Width and height set how big the picture is drawn, not how many pixels it has: they change the text size and leave the resolution alone. "Pixels per stud"/"Downsample factor" let you downsample the image, and "Reset" puts it back at full resolution.</p>
 
     <p>Pixels get turned into text components on bricks, packed on the left side of the prefab. They are placed approximately where the pixels themselves lie in-world. When the selected size is not a multiple of micro in size, the image slightly extends outside the prefab on the bottom and right sides. An invisible red brick is added as padding on the right, to make the prefab's size match the image's.</p>
 
     <p>Lowering the quality merges adjacent pixels' colors, using fewer color tags and allowing you to save on bricks. The PELT algorithm is used to pick the best-looking way to do this, depending on the quality.</p>
+    </details>
   </div>
   </div>
 
@@ -223,25 +244,25 @@ kbd{font-family:var(--font); background:var(--el); color:#fff; border-radius:4px
     <div class="panel">
       <h2>Size</h2>
       <div class="row">
-        <label for="wStuds">Width <span class="hint">studs across, resizes the text</span></label>
+        <label for="wStuds">Width <span class="hint">studs</span></label>
         <input type="number" id="wStuds" min="0.2" step="0.2" value="20">
       </div>
       <div class="row">
-        <label for="hStuds">Height <span class="hint">studs tall</span></label>
+        <label for="hStuds">Height <span class="hint">studs</span></label>
         <input type="number" id="hStuds" min="0.2" step="0.2" value="20">
       </div>
       <div class="row">
-        <label for="down">Downsample factor <span class="hint" id="downOut">source pixels per output pixel</span></label>
+        <label for="down">Downsample factor <span class="hint" id="downOut"></span></label>
         <span style="display:flex; gap:6px">
-          <input type="number" id="down" min="1" step="1" value="1" style="width:76px">
+          <input type="number" id="down" min="1" step="1" value="1" style="width:92px">
           <button class="ghost" id="downReset" title="Back to the image's own resolution">Reset</button>
         </span>
       </div>
       <div class="row">
-        <label for="pps">Pixels per stud <span class="hint">the same resampling, in studs</span></label>
+        <label for="pps">Pixels per stud</label>
         <span style="display:flex; gap:6px; align-items:center">
           <span class="warnicon" id="ppsWarn" role="img" hidden>!</span>
-          <input type="number" id="pps" min="1" step="1" value="5" style="width:76px">
+          <input type="number" id="pps" min="1" step="1" value="5" style="width:92px">
         </span>
       </div>
       <div class="row">
@@ -249,15 +270,15 @@ kbd{font-family:var(--font); background:var(--el); color:#fff; border-radius:4px
         <input type="checkbox" id="lockAspect" checked>
       </div>
       <div class="row">
-        <label for="smooth">Smooth resampling <span class="hint">off keeps hard pixel edges</span></label>
+        <label for="smooth">Smooth resampling <span class="hint">turn off for pixel art</span></label>
         <input type="checkbox" id="smooth" checked>
       </div>
     </div>
 
     <div class="panel">
-      <h2>Pixels</h2>
+      <h2>Colors</h2>
       <div class="row">
-        <label for="alpha">Transparent below alpha <span class="hint" id="alphaOut">128</span></label>
+        <label for="alpha">Alpha cutoff <span class="hint" id="alphaOut">128</span></label>
         <input type="range" id="alpha" min="0" max="255" value="128">
       </div>
       <!-- one of these shows at a time, whichever the merge algorithm uses -->
@@ -266,24 +287,9 @@ kbd{font-family:var(--font); background:var(--el); color:#fff; border-radius:4px
         <input type="range" id="tol" min="0" max="5" step="0.1" value="5">
       </div>
       <div class="row" id="rowLam">
-        <label for="lam">Quality <span class="hint" id="lamOut">PELT penalty 0.1</span></label>
+        <label for="lam">Quality <span class="hint" id="lamOut">best</span></label>
         <input type="range" id="lam" min="0" max="100" step="1" value="100">
       </div>
-    </div>
-
-    <div class="panel">
-      <h2>Output</h2>
-      <dl class="stats" id="stats">
-        <dt>Resolution</dt><dd id="sRes">-</dd>
-        <dt>Size in studs</dt><dd id="sStuds">-</dd>
-        <dt>Text bricks</dt><dd id="sBricks">-</dd>
-        <dt>Bytes</dt><dd id="sChars">-</dd>
-        <dt>Color tags</dt><dd id="sTags">-</dd>
-        <dt>RMSE / max dE</dt><dd id="sErr">-</dd>
-        <dt id="sSideLabel">Bricks outside picture boundary</dt><dd id="sSide">-</dd>
-      </dl>
-      <div id="msg"></div>
-      <div style="margin-top:12px"><button class="primary" id="save" disabled>Save .brz</button></div>
     </div>
 
     <div class="panel">
@@ -324,23 +330,23 @@ kbd{font-family:var(--font); background:var(--el); color:#fff; border-radius:4px
         <summary><h2>Advanced</h2></summary>
         <div class="row">
           <label for="algo">Merge algorithm</label>
-          <select id="algo" style="width:130px">
+          <select id="algo" style="width:190px">
             <option value="pelt" selected>PELT, least squares</option>
             <option value="greedy">Greedy, max error</option>
           </select>
         </div>
         <div class="row">
-          <label for="hex4">Short color tags <span class="hint">4 bits per channel, usually a loss</span></label>
+          <label for="hex4">Short color tags <span class="hint">12-bit color, usually looks worse</span></label>
           <input type="checkbox" id="hex4">
         </div>
         <div class="row">
-          <label for="showAnchors">Leave anchor micros visible <span class="hint">for debugging</span></label>
+          <label for="showAnchors">Show anchor bricks</label>
           <input type="checkbox" id="showAnchors">
         </div>
 
         <hr class="split">
         <div class="row">
-          <label for="baseZ">Z offset <span class="hint">cm out of the face</span></label>
+          <label for="baseZ">Z offset <span class="hint">cm</span></label>
           <input type="number" id="baseZ" step="0.01" value="0">
         </div>
         <div class="row">
@@ -356,7 +362,7 @@ kbd{font-family:var(--font); background:var(--el); color:#fff; border-radius:4px
           <input type="number" id="lineOffset" step="0.1" value="-6">
         </div>
         <div class="row">
-          <label for="kerning">Letter spacing <span class="hint">kerning; 0 keeps one pixel per glyph</span></label>
+          <label for="kerning">Letter spacing</label>
           <input type="number" id="kerning" step="0.1" value="0">
         </div>
         <div class="row">
@@ -364,7 +370,7 @@ kbd{font-family:var(--font); background:var(--el); color:#fff; border-radius:4px
           <input type="number" id="baseY" step="0.000001" value="-0.260254">
         </div>
         <div class="row">
-          <label for="baseX">Base X offset <span class="hint">added as-is</span></label>
+          <label for="baseX">Base X offset</label>
           <input type="number" id="baseX" step="0.01" value="0">
         </div>
         <div class="row">
@@ -1612,8 +1618,8 @@ function showFactor() {
   $("down").value = +state.factor.toFixed(3);
   const real = effectiveFactor();
   $("downOut").textContent = Math.abs(real - state.factor) < 5e-4
-    ? "source pixels per output pixel"
-    : "source pixels per output pixel, " + (+real.toFixed(3)) + " after rounding";
+    ? ""
+    : (+real.toFixed(3)) + " after rounding";
 }
 
 function applyPps() {
@@ -1674,7 +1680,7 @@ function showTolLabel() {
 }
 function showLamLabel() {
   const l = lambdaOf(+$("lam").value);
-  $("lamOut").textContent = "PELT penalty " + (l < 1 ? l.toFixed(2) : Math.round(l));
+  $("lamOut").textContent = +$("lam").value >= 100 ? "best" : l < 1 ? l.toFixed(2) : Math.round(l);
 }
 /* Plastic and unlit ignore the intensity, and the graffiti settings only mean
    anything to the graffiti material. */
