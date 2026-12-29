@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "1.15.3";</script>
+<script>var IMG2BRZ_VERSION = "1.15.4";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -101,6 +101,10 @@ details[open] > summary::before{transform:rotate(90deg)}
 }
 canvas{display:block; image-rendering:pixelated; margin:0 auto}
 .bar{display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:10px}
+/* pushed to the right only where the bar fits on one line; once it wraps it
+   lines up with the rest */
+#stage{container-type:inline-size}
+@container (min-width:600px){ #orig{margin-left:auto} }
 /* buttons: neutral blue-gray by default, green for the main action */
 button,.filebtn{
   font-family:var(--font); font-size:15px; font-weight:700; text-transform:uppercase; letter-spacing:.03em;
@@ -200,8 +204,8 @@ kbd{font-family:var(--font); background:var(--el); color:#fff; border-radius:4px
           <button class="ghost" id="zoomOut" aria-label="Zoom out">-</button>
           <span id="zoomLabel" style="min-width:4ch;text-align:center">1x</span>
           <button class="ghost" id="zoomIn" aria-label="Zoom in">+</button>
-          <button class="ghost" id="clear">Remove image</button>
-          <button class="ghost" id="orig" style="margin-left:auto" title="Hold S, or this button, to see the source image"><u>S</u>how original</button>
+          <button class="ghost" id="clear" title="Remove image">Remove</button>
+          <button class="ghost" id="orig" title="Hold S, or this button, to see the source image"><u>S</u>how original</button>
         </div>
         <div class="canvaswrap">
           <canvas id="preview"></canvas>
