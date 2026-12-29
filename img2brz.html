@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "1.15.1";</script>
+<script>var IMG2BRZ_VERSION = "1.15.2";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -219,7 +219,6 @@ kbd{font-family:var(--font); background:var(--el); color:#fff; border-radius:4px
         <dt>Resolution</dt><dd id="sRes">-</dd>
         <dt>Dimensions</dt><dd id="sStuds">-</dd>
         <dt>Text bricks</dt><dd id="sBricks">-</dd>
-        <dt id="sSideLabel">Bricks outside picture boundary</dt><dd id="sSide">-</dd>
         <hr class="split">
         <dt>Bytes</dt><dd id="sChars">-</dd>
         <dt>Color tags</dt><dd id="sTags">-</dd>
@@ -1338,8 +1337,7 @@ $("clear").addEventListener("click", () => {
   $("drop").style.display = "flex";
   $("save").disabled = true;
   setMessage("", ""); $("ppsWarn").hidden = true;
-  ["sRes", "sStuds", "sBricks", "sChars", "sTags", "sErr", "sSide"].forEach(id => $(id).textContent = "-");
-  showStrays(false);
+  ["sRes", "sStuds", "sBricks", "sChars", "sTags", "sErr"].forEach(id => $(id).textContent = "-");
 });
 
 /* ---- pipeline */
@@ -1406,7 +1404,7 @@ function doRun() {
       const n = state.result.outside;
       setMessage(n
         ? n + " of " + state.result.anchors.length + " anchor micros could not fit inside the picture and " +
-          "stick out past its edge. The text still lands correctly; only the invisible micros are outside. " +
+          "stick out past its edge. The image still shows correctly; only the invisible micros are outside. " +
           "Lower pixels per stud, or make the picture bigger, to give them room."
         : "", "warn");
     } catch (err) {
@@ -1423,24 +1421,17 @@ function stats() {
   const r = state.result, o = opts();
   $("sRes").textContent = state.w + " x " + state.h + " px";
   $("sStuds").textContent = fmt(state.w / o.pixelsPerStud) + " x " + fmt(state.h / o.pixelsPerStud) + " studs";
-  if (!r) { ["sBricks", "sChars", "sTags", "sErr", "sSide"].forEach(id => $(id).textContent = "-");
-    showStrays(false); $("ppsWarn").hidden = true; $("save").disabled = true; return; }
+  if (!r) { ["sBricks", "sChars", "sTags", "sErr"].forEach(id => $(id).textContent = "-");
+    $("ppsWarn").hidden = true; $("save").disabled = true; return; }
   const total = r.chunks.reduce((a, c) => a + c.len, 0);
   $("sBricks").textContent = r.chunks.length.toLocaleString();
   $("sChars").textContent = total.toLocaleString();
   $("sTags").textContent = r.tags.toLocaleString();
   $("sErr").textContent = r.rmse.toFixed(2) + " / " + r.maxErr.toFixed(2);
   checkTextSize(r, o);
-  $("sSide").textContent = r.outside;
-  showStrays(r.outside > 0);
   $("save").disabled = false;
 }
 function fmt(v) { return (Math.round(v * 100) / 100).toString(); }
-// the stray count is only worth a row when there is something to report
-function showStrays(on) {
-  const d = on ? "" : "none";
-  $("sSide").style.display = d; $("sSideLabel").style.display = d;
-}
 
 function setMessage(text, kind) { note("msg", text, kind); }
 function note(id, text, kind) {
