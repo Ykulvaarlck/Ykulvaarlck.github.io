@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "1.23.1";</script>
+<script>var IMG2BRZ_VERSION = "1.24.0";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -159,6 +159,8 @@ input[type=range]:disabled{opacity:.5; cursor:default}
 dl.stats{display:grid; grid-template-columns:auto 1fr; gap:4px 14px; margin:0}
 dl.stats dt{color:var(--boring-fg)}
 dl.stats dd{margin:0; text-align:right; font-variant-numeric:tabular-nums; color:#fff}
+.err-warn{color:var(--warn)}
+.err-bad{color:#ff5252}
 dl.stats > dt:nth-of-type(even), dl.stats > dt:nth-of-type(even) + dd{background:transparent}
 .note{border-left:4px solid var(--info); background:var(--bg-secondary-alt); border-radius:0 var(--r-sm) var(--r-sm) 0; padding:8px 12px; margin-top:10px; font-size:14px}
 .note.warn{border-color:var(--warn)}
@@ -320,7 +322,7 @@ to save one color tag. Higher merges more.">Quality</abbr> <span class="hint" id
         <dt>Bytes</dt><dd id="sChars">-</dd>
         <dt><abbr title="How many times the color changes. Each one costs
 16 bytes, or 13 with short color tags.">Color tags</abbr></dt><dd id="sTags">-</dd>
-        <dt><abbr title="Euclidean distance in OKLab, times 100">Color error</abbr> (<abbr title="RMS (root mean square)">avg</abbr> / max)</dt><dd id="sErr">-</dd>
+        <dt><abbr title="Euclidean distance in OKLab, times 100">Color error</abbr> (<abbr title="RMS (root mean square)">avg</abbr> / max)</dt><dd id="sErr"><span id="sAvg">-</span><span id="sMax"></span></dd>
       </dl>
       <div id="msg"></div>
       <div style="margin-top:12px"><button class="primary" id="save" disabled>Save .brz</button></div>
@@ -1302,7 +1304,8 @@ $("clear").addEventListener("click", () => {
   $("drop").style.display = "flex";
   $("save").disabled = true;
   setMessage("", "");
-  ["sRes", "sStuds", "sBricks", "sChars", "sTags", "sErr"].forEach(id => $(id).textContent = "-");
+  ["sRes", "sStuds", "sBricks", "sChars", "sTags"].forEach(id => $(id).textContent = "-");
+  clearError();
 });
 
 /* ---- pipeline */
@@ -1382,17 +1385,27 @@ function doRun() {
   }
 }
 
+/* Average color error, in OKLab times 100. Around 2 is the smallest difference
+   people notice, but an average hides pixels well past it, so warn earlier. */
+const ERR_WARN = 1, ERR_BAD = 3;
+function clearError() {
+  $("sAvg").textContent = "-";
+  $("sAvg").className = $("sMax").textContent = "";
+}
+
 function stats() {
   const r = state.result, o = opts();
   $("sRes").textContent = state.w + " x " + state.h + " px";
   $("sStuds").textContent = fmt(state.w / o.pixelsPerStud) + " x " + fmt(state.h / o.pixelsPerStud) + " studs";
-  if (!r) { ["sBricks", "sChars", "sTags", "sErr"].forEach(id => $(id).textContent = "-");
+  if (!r) { ["sBricks", "sChars", "sTags"].forEach(id => $(id).textContent = "-"); clearError();
     $("save").disabled = true; return; }
   const total = r.chunks.reduce((a, c) => a + c.len, 0);
   $("sBricks").textContent = r.chunks.length.toLocaleString();
   $("sChars").textContent = total.toLocaleString();
   $("sTags").textContent = r.tags.toLocaleString();
-  $("sErr").textContent = r.rmse.toFixed(2) + " / " + r.maxErr.toFixed(2);
+  $("sAvg").textContent = r.rmse.toFixed(2);
+  $("sAvg").className = r.rmse >= ERR_BAD ? "err-bad" : r.rmse >= ERR_WARN ? "err-warn" : "";
+  $("sMax").textContent = " / " + r.maxErr.toFixed(2);
   $("save").disabled = false;
 }
 function fmt(v) { return (Math.round(v * 100) / 100).toString(); }
