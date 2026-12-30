@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "1.28.0";</script>
+<script>var IMG2BRZ_VERSION = "1.28.1";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -209,7 +209,7 @@ kbd{font-family:var(--font); background:var(--el); color:#fff; border-radius:4px
     <summary><h2>How it works</h2></summary>
     <p>Width and height set how big the picture is drawn, not how many pixels it has: they change the text size and leave the resolution alone. "Pixels per stud"/"Downsample factor" let you downsample the image, and "Reset" puts it back at full resolution.</p>
 
-    <p>Pixels get turned into text components on bricks, packed on the left side of the prefab. They are placed approximately where the pixels themselves lie in-world. When the selected size is not a multiple of micro in size, the image slightly extends outside the prefab on the bottom and right sides. An invisible red brick is added as padding on the right, to make the prefab's size match the image's.</p>
+    <p>Pixels get turned into text components on bricks, packed on the left side of the prefab. They are placed approximately where the pixels themselves lie in-world. When the selected size is not a multiple of micro in size, the image slightly extends outside the prefab on the bottom and right sides. An invisible red brick is added as padding in the bottom right corner, to make the prefab's size match the image's.</p>
 
     <p>Lowering the quality merges adjacent pixels' colors, using fewer color tags and allowing you to save on bricks. The <abbr title="Pruned Exact Linear Time">PELT</abbr> algorithm is used to pick the best-looking way to do this, depending on the quality.</p>
     </details>
@@ -866,33 +866,28 @@ function planAnchors(chunks, opts) {
     });
   }
 
-  /* Markers filling in what the anchors leave, so the bricks' bounding box
-     covers the whole picture rather than just their column. Right is +X and
-     down is -Z, so the bottom right corner is the largest x and smallest z.
-     The first starts there as one micro and grows upward as far as it can,
-     and if nothing but the top edge stopped it, it then grows leftward too.
-     Growth is in 2cm steps to keep the center and half extents whole. Each is
-     skipped when the picture has no room for it or something already sits
-     where it would go. */
+  /* The red brick pads the bricks' bounding box out to the picture: it holds the
+     bottom right corner, and the first anchor always holds the top left. It
+     fills up to a quarter of the picture and no more, because a brick in one
+     quarter ends up in a different corner for every way the prefab can be
+     turned or flipped, which shows how it's being placed at any size.
+
+     It starts as one micro in the corner, then grows up and then left until it
+     has its quarter or an anchor is in the way. Growth is in 2cm steps to keep
+     the center and half extents whole. It's skipped when there's an anchor in
+     the corner already. */
   const markers = [];
   let corner = null;
   if (roomy && free(taken, box.xMax, box.zMin)) {
     let x0 = box.xMax - MICRO_HALF, x1 = box.xMax + MICRO_HALF;
     let z0 = box.zMin - MICRO_HALF, z1 = box.zMin + MICRO_HALF;
-    const zTop = box.zMax + MICRO_HALF, xLeft = box.xMin - MICRO_HALF;
+    const zTop = z0 + boxH / 2, xLeft = x1 - boxW / 2;
     const clear = (ax0, ax1, az0, az1) => !out.some(a =>
       a.position[0] >= ax0 && a.position[0] <= ax1 &&
       a.position[2] >= az0 && a.position[2] <= az1);
 
-    let toppedOut = false;
-    for (;;) {
-      if (z1 + 2 > zTop) { toppedOut = true; break; }
-      if (!clear(x0, x1, z1, z1 + 2)) break;      // a brick is in the way
-      z1 += 2;
-    }
-    if (toppedOut) {
-      while (x0 - 2 >= xLeft && clear(x0 - 2, x0, z0, z1)) x0 -= 2;
-    }
+    while (z1 + 2 <= zTop && clear(x0, x1, z1, z1 + 2)) z1 += 2;
+    while (x0 - 2 >= xLeft && clear(x0 - 2, x0, z0, z1)) x0 -= 2;
 
     taken.add(box.xMax + "," + box.zMin);
     corner = {
