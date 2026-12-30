@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "1.16.2";</script>
+<script>var IMG2BRZ_VERSION = "1.16.3";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -185,6 +185,7 @@ hr.split{border:0; border-top:2px solid var(--el-header); margin:12px 0 8px}
 .swatch{display:inline-block; width:10px; height:10px; vertical-align:-1px; margin-right:4px; border-radius:3px}
 .notes p{margin:0 0 10px; max-width:78ch; color:var(--text); font-weight:400; font-size:15px; line-height:1.45}
 .notes p:last-child{margin-bottom:0}
+abbr{text-decoration:underline dotted; text-underline-offset:3px; cursor:help}
 kbd{font-family:var(--font); background:var(--el); color:#fff; border-radius:4px; padding:0 5px}
 </style>
 </head>
@@ -240,7 +241,7 @@ kbd{font-family:var(--font); background:var(--el); color:#fff; border-radius:4px
       <dl class="stats">
         <dt>Bytes</dt><dd id="sChars">-</dd>
         <dt>Color tags</dt><dd id="sTags">-</dd>
-        <dt>Color error (avg / max)</dt><dd id="sErr">-</dd>
+        <dt><abbr title="Euclidean distance in OKLab, times 100">Color error</abbr> (<abbr title="RMS (root mean square)">avg</abbr> / max)</dt><dd id="sErr">-</dd>
       </dl>
       </div>
       <div id="msg"></div>
