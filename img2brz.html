@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "1.28.2";</script>
+<script>var IMG2BRZ_VERSION = "1.30.4";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -40,11 +40,10 @@
 html,body{margin:0;padding:0}
 body{background:var(--bg-secondary); color:var(--text); font-family:var(--font); font-weight:700; font-size:15px; line-height:1.35}
 a{color:var(--info)}
-header{background:var(--bg-header); padding:14px 22px; display:flex; align-items:baseline; gap:16px; flex-wrap:wrap}
-h1{font-family:var(--font); font-weight:700; font-size:28px; margin:0; color:var(--title); letter-spacing:.01em;
+header{background:var(--bg-header); padding:8px 22px; display:flex; align-items:baseline; gap:10px}
+h1{font-family:var(--font); font-weight:700; font-size:28px; line-height:1; margin:0; color:var(--title); letter-spacing:.01em;
   text-shadow:-2px -2px 0 var(--outline),2px -2px 0 var(--outline),-2px 2px 0 var(--outline),2px 2px 0 var(--outline),0 2px 0 var(--outline),0 -2px 0 var(--outline),2px 0 0 var(--outline),-2px 0 0 var(--outline)}
 h1 span{color:var(--main-hover)}
-.brand{display:flex; flex-direction:column; gap:2px}
 .ver{font-size:12px; letter-spacing:.08em; color:var(--boring-fg)}
 main{display:grid; grid-template-columns:400px minmax(0,1fr); gap:16px; padding:16px; align-items:start}
 /* options on the left, as the game opens its menus on the left of the screen */
@@ -131,7 +130,6 @@ input[type=number],input[type=text],select{
 }
 input[type=number]:focus,input[type=text]:focus,select:focus{background:var(--el-hover); outline:none}
 select{cursor:pointer}
-input[type=text].wide{width:190px}
 /* toggles: red ring when off, green bar when on, sliding in a blue-gray track */
 input[type=checkbox]{
   appearance:none; -webkit-appearance:none; margin:0; cursor:pointer; position:relative;
@@ -165,6 +163,9 @@ dl.stats > dt:nth-of-type(even), dl.stats > dt:nth-of-type(even) + dd{background
 .note.bad{border-color:var(--error)}
 details{margin:0}
 hr.split{border:0; border-top:2px solid var(--el-header); margin:12px 0 8px}
+.notes h3{margin:18px 0 4px; font-size:15px; font-weight:700; color:#fff}
+.notes h3:first-of-type{margin-top:0}
+.notes code{background:var(--bg-secondary); border-radius:4px; padding:1px 5px; font-size:13px}
 .notes p{margin:0 0 10px; max-width:78ch; color:var(--text); font-weight:400; font-size:15px; line-height:1.45}
 .notes p:last-child{margin-bottom:0}
 abbr{text-decoration:underline dotted; text-underline-offset:3px; cursor:help}
@@ -173,10 +174,8 @@ kbd{font-family:var(--font); background:var(--el); color:#fff; border-radius:4px
 </head>
 <body>
 <header>
-  <span class="brand">
-    <h1>img2<span>brz</span></h1>
-    <span class="ver" id="ver"></span>
-  </span>
+  <h1>img2<span>brz</span></h1>
+  <span class="ver" id="ver"></span>
 </header>
 
 <main>
@@ -207,11 +206,19 @@ kbd{font-family:var(--font); background:var(--el); color:#fff; border-radius:4px
   <div class="panel notes">
     <details>
     <summary><h2>How it works</h2></summary>
-    <p>Width and height set how big the picture is drawn, not how many pixels it has: they change the text size and leave the resolution alone. "Pixels per stud"/"Downsample factor" let you downsample the image, and "Reset" puts it back at full resolution.</p>
+    <h3>What it does</h3>
+    <p>This turns an image into a prefab for Brickadia. The picture is made of text: every pixel is a colored character, on text components attached to tiny invisible bricks. A big image takes a few hundred bricks instead of hundreds of thousands.</p>
 
-    <p>Pixels get turned into text components on bricks, packed on the left side of the prefab. They are placed approximately where the pixels themselves lie in-world. When the selected size is not a multiple of micro in size, the image slightly extends outside the prefab on the bottom and right sides. An invisible red brick is added as padding in the bottom right corner, to make the prefab's size match the image's.</p>
+    <h3>Using it</h3>
+    <p>Load an image, choose a size, and save. Then paste the .brz file in-game, or put it in your Prefabs folder.</p>
+    <p>While placing it, green marks the left side and red marks the bottom right corner.</p>
 
-    <p>Lowering the quality merges adjacent pixels' colors, using fewer color tags and allowing you to save on bricks. The <abbr title="Pruned Exact Linear Time">PELT</abbr> algorithm is used to pick the best-looking way to do this, depending on the quality.</p>
+    <h3>Using fewer bricks</h3>
+    <p>Bigger pictures don't need more bricks, but higher resolutions and more colors do. Lowering the quality merges similar colors, mostly where you won't notice. Raising the downsample factor lowers the resolution.</p>
+
+    <h3>Details</h3>
+    <p>A text component holds 32 KiB, so the image is split over as many as it needs. Every change of color costs a <code>&lt;color="RRGGBB"&gt;</code> tag, and the best places to change color are picked using the <a href="https://arxiv.org/abs/1101.1438" target="_blank" rel="noopener"><abbr title="Pruned Exact Linear Time">PELT</abbr> algorithm</a>. Differences in flat areas count more, since that's where you'd see them.</p>
+    <p>Bricks are placed on a 2cm grid, so if the size isn't a multiple of that, the image sticks out slightly at the bottom and/or right.</p>
     </details>
   </div>
   </div>
@@ -257,9 +264,8 @@ kbd{font-family:var(--font); background:var(--el); color:#fff; border-radius:4px
         <input type="range" id="alpha" min="0" max="255" value="128">
       </div>
       <div class="row">
-        <label for="lam"><abbr title="The number is how much color error is worth accepting,
-to save one color tag. Higher merges more.">Quality</abbr> <span class="hint" id="lamOut">best</span></label>
-        <input type="range" id="lam" min="0" max="100" step="1" value="100">
+        <label for="quality">Quality <span class="hint" id="qualityOut">best</span></label>
+        <input type="range" id="quality" min="0" max="100" step="1" value="100">
       </div>
     </div>
 
@@ -313,7 +319,7 @@ to save one color tag. Higher merges more.">Quality</abbr> <span class="hint" id
         <dt>Bytes</dt><dd id="sChars">-</dd>
         <dt><abbr title="How many times the color changes. Each one costs
 16 bytes, or 13 with short color tags.">Color tags</abbr></dt><dd id="sTags">-</dd>
-        <dt><abbr title="Euclidean distance in OKLab, times 100">Color error</abbr> (<abbr title="RMS (root mean square)">avg</abbr> / max)</dt><dd id="sErr"><span id="sAvg">-</span><span id="sMax"></span></dd>
+        <dt><abbr title="Euclidean distance in OKLab, times 100">Color error</abbr> (<abbr title="RMS (root mean square), with flat areas counting more">avg</abbr> / max)</dt><dd id="sErr"><span id="sAvg">-</span><span id="sMax"></span></dd>
       </dl>
       <div id="msg"></div>
       <div style="margin-top:12px"><button class="primary" id="save" disabled>Save .brz</button></div>
@@ -327,8 +333,19 @@ to save one color tag. Higher merges more.">Quality</abbr> <span class="hint" id
           <input type="checkbox" id="hex4">
         </div>
         <div class="row">
-          <label for="showAnchors">Show anchor bricks</label>
-          <input type="checkbox" id="showAnchors">
+          <label for="showBricks">Show bricks <span class="hint">text and padding bricks</span></label>
+          <input type="checkbox" id="showBricks">
+        </div>
+
+        <hr class="split">
+        <div class="row">
+          <label for="flat"><abbr title="0 counts every pixel the same.
+Higher protects flat areas more, and gives up busy ones sooner.">Flatness weighting</abbr> <span class="hint">0 is off, 1 is normal</span></label>
+          <input type="number" id="flat" min="0" max="4" step="0.1" value="1">
+        </div>
+        <div class="row">
+          <label for="beta"><abbr title="PELT's beta parameter. Higher merges more.">Color tag penalty</abbr> <span class="hint">set by quality</span></label>
+          <input type="number" id="beta" min="0" step="any" value="0.1">
         </div>
 
         <hr class="split">
@@ -337,35 +354,7 @@ to save one color tag. Higher merges more.">Quality</abbr> <span class="hint" id
           <input type="number" id="baseZ" step="0.01" value="0">
         </div>
         <div class="row">
-          <label for="font">Font asset</label>
-          <input type="text" class="wide" id="font" value="IosevkaTerm">
-        </div>
-        <div class="row">
-          <label for="lineHeight">Line height <span class="hint">at <abbr title="1x is 5 pixels per stud">1x</abbr>, scales with pixel size</span></label>
-          <input type="number" id="lineHeight" step="0.000001" value="11.983871">
-        </div>
-        <div class="row">
-          <label for="widthScale">Width scale <span class="hint">does not scale</span></label>
-          <input type="number" id="widthScale" step="0.001" value="0.248">
-        </div>
-        <div class="row">
-          <label for="lineOffset">Line spacing <span class="hint">does not scale</span></label>
-          <input type="number" id="lineOffset" step="0.001" value="-36.032">
-        </div>
-        <div class="row">
-          <label for="kerning">Letter spacing</label>
-          <input type="number" id="kerning" step="0.1" value="0">
-        </div>
-        <div class="row">
-          <label for="baseY">Base Y offset at <abbr title="1x is 5 pixels per stud">1x</abbr> <span class="hint">scales with pixel size</span></label>
-          <input type="number" id="baseY" step="0.000001" value="5.370968">
-        </div>
-        <div class="row">
-          <label for="baseX">Base X offset</label>
-          <input type="number" id="baseX" step="0.01" value="0">
-        </div>
-        <div class="row">
-          <label for="limit">Bytes per component <span class="hint">UTF-8</span></label>
+          <label for="limit">Max bytes per component <span class="hint">UTF-8</span></label>
           <input type="number" id="limit" min="100" max="32768" step="256" value="32768">
         </div>
       </details>
@@ -376,7 +365,35 @@ to save one color tag. Higher merges more.">Quality</abbr> <span class="hint" id
 
 
 <script>
-// ===== CORE START (no DOM in here; also loaded by the node test) =====
+/* img2brz turns an image into a Brickadia prefab.
+
+   The picture is drawn as text. Every pixel is a "━", squashed square, and
+   <color> tags set its color. A text component only holds 32 KiB, so the text
+   is cut into chunks, and each chunk gets its own tiny invisible brick.
+
+   convert() does all of it, in four stages:
+     1. readCells     pixels -> one color per pixel, with similar ones merged
+     2. encode        colors -> chunks of text
+     3. placeBricks   chunks -> bricks with positions and text offsets
+     4. buildSave     bricks -> the object brs-js writes to a .brz
+
+   What gets passed around:
+     data      RGBA bytes of the resampled image, 4 per pixel, row by row
+     o         the settings, see opts()
+     cells     per pixel, an index into palette, or -1 if transparent
+     palette   hex color strings
+     chunks    { startRow, text, len in bytes }
+     bricks    { position, offset, chunk, shape, green }
+
+   Units: positions, offsets and px (the size of one pixel) are in cm. A stud is
+   10cm and a micro is 2cm. Brick sizes are half extents, as in the save format.
+   The world has X to the right, Y toward the viewer and Z up. A text offset has
+   X to the right, Y up and Z toward the viewer.
+
+   Color distances are in OKLab, times 100 wherever they are shown or set by
+   the user. */
+
+// ===== CORE START (no DOM in here, so it also runs in node) =====
 const EM = "\u2003";      // em space, one transparent pixel
 const BAR = "\u2501";     // heavy horizontal bar, one opaque pixel
 const BLOCK = "\u2588";   // full block, the same for very large pixels
@@ -384,147 +401,52 @@ const BR = "\r";          // the game turns \n into \r\n, so \r alone costs one 
 const MICRO_HALF = 1;     // a 0.2x0.2x0.2 micro is 2cm across, so 1cm each way
 const STUD_CM = 10;
 
-function hex6(r, g, b) {
-  return ((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1);
-}
-/* Expects colors already on the 12-bit grid, which is what snap4Lab returns.
-   Rounding here instead would silently undo the perceptual snap, so it
-   complains rather than guessing. */
-function hex3(r, g, b) {
-  const q = v => {
-    const n = v / 17;
-    if (n !== (n | 0)) throw new Error("hex3 needs a 12-bit color, got " + v);
-    return n.toString(16);
-  };
-  return q(r) + q(g) + q(b);
-}
+/* Set at the top of the file. "dev" when run outside the page. */
+const VERSION = typeof IMG2BRZ_VERSION === "string" ? IMG2BRZ_VERSION : "dev";
 
-/* OKLab, for judging how far a pixel is being moved. Euclidean distance in it
-   tracks perception well enough for nudges this small, and it costs three
-   cube roots rather than the trigonometry CIEDE2000 wants: about four times
-   faster, which matters when every pixel is measured. Distances are reported
-   times 100, so 1 is around four steps of 8-bit gray. */
-const SRGB_LIN = new Float64Array(256);
-for (let i = 0; i < 256; i++) {
-  const c = i / 255;
-  SRGB_LIN[i] = c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
-}
-function oklab(r, g, b, o) {
-  const R = SRGB_LIN[r], G = SRGB_LIN[g], B = SRGB_LIN[b];
-  const l = Math.cbrt(0.4122214708 * R + 0.5363325363 * G + 0.0514459929 * B);
-  const m = Math.cbrt(0.2119034982 * R + 0.6806995451 * G + 0.1073969566 * B);
-  const s = Math.cbrt(0.0883024619 * R + 0.2817188376 * G + 0.6299787005 * B);
-  o[0] = 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s;
-  o[1] = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s;
-  o[2] = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s;
-  return o;
-}
-/* Linear light back to a byte. This runs on every color a run considers, so
-   it is a table rather than three pow calls; the result is rounded to a byte
-   either way, and the fit check downstream measures the byte that comes out,
-   so the table can only change which color is picked, never the bound. */
-const LIN_BYTE = new Uint8Array(4097);
-for (let i = 0; i <= 4096; i++) {
-  const c = i / 4096;
-  const v = c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055;
-  LIN_BYTE[i] = Math.max(0, Math.min(255, Math.round(v * 255)));
-}
-/* Nearest 12-bit color, judged in OKLab rather than by rounding each channel.
-   Rounding each channel is optimal per channel but cannot trade error between
-   them, and that trade is the whole gain: over random colors it drops the
-   worst error from 6.05 to 4.36 and the mean from 1.41 to 1.36, while the best
-   possible per-channel table matches plain rounding exactly. Searching one
-   cell each way is enough; two helps 2% of colors by a mean of 0.03.
+/* RGBA bytes and settings in, a save object out. `memo` is an object the caller
+   keeps, so that changing a material doesn't redo the slow pixel stages. */
+function convert(data, w, h, o, memo) {
+  const px = STUD_CM / o.pixelsPerStud;      // size of one pixel in cm
+  const scale = px / 2;                      // PIXEL and BIG_PIXEL are for 2cm
 
-   The table of the 4096 available colors is built on first use. */
-let LAB4 = null;
-function build4() {
-  LAB4 = new Float64Array(4096 * 3);
-  const t = [0, 0, 0];
-  for (let r = 0; r < 16; r++) for (let g = 0; g < 16; g++) for (let b = 0; b < 16; b++) {
-    oklab(r * 17, g * 17, b * 17, t);
-    const k = ((r * 16 + g) * 16 + b) * 3;
-    LAB4[k] = t[0]; LAB4[k + 1] = t[1]; LAB4[k + 2] = t[2];
+  const key = pixelKey(w, h, o);
+  let shown, tags, chunks, rmse, maxErr;
+  if (memo && memo.key === key && memo.data === data) {
+    ({ shown, tags, chunks, rmse, maxErr } = memo);
+  } else {
+    const read = readCells(data, w, h, o);
+    ({ shown, rmse, maxErr } = read);
+    ({ chunks, tags } = encode(read.cells, read.palette, read.rowEnd, w, h, o.limit, o.short, o.glyph));
+    if (memo) Object.assign(memo, { key, data, shown, tags, chunks, rmse, maxErr });
   }
+  const placed = placeBricks(chunks, {
+    w, h, px,
+    baseZ: o.baseZ,
+    baseY: o.baseY * scale,   // scales with the text
+    planeY: 0,
+  });
+  const { save, write } = buildSave(placed, Object.assign({ scale }, o));
+  return { chunks, outside: placed.outside, shown, tags, rmse, maxErr, save, write };
 }
 
-/* Nearest 12-bit color to a target already in OKLab, searching the cell
-   around the rgb given. */
-function snap4Lab(L, A, B, r, g, b, o) {
-  if (!LAB4) build4();
-  const cr = Math.round(r / 17), cg = Math.round(g / 17), cb = Math.round(b / 17);
-  let br = cr, bg = cg, bb = cb, best = Infinity;
-  for (let dr = -1; dr <= 1; dr++) {
-    const R = cr + dr; if (R < 0 || R > 15) continue;
-    for (let dg = -1; dg <= 1; dg++) {
-      const G = cg + dg; if (G < 0 || G > 15) continue;
-      for (let db = -1; db <= 1; db++) {
-        const B2 = cb + db; if (B2 < 0 || B2 > 15) continue;
-        const k = ((R * 16 + G) * 16 + B2) * 3;
-        const x = LAB4[k] - L, y = LAB4[k + 1] - A, z = LAB4[k + 2] - B;
-        const e = x * x + y * y + z * z;      // squared, the ordering is the same
-        if (e < best) { best = e; br = R; bg = G; bb = B2; }
-      }
-    }
-  }
-  o[0] = br * 17; o[1] = bg * 17; o[2] = bb * 17;
-  return o;
-}
-function oklabToRgb(L, A, B, short, o) {
-  const l = (L + 0.3963377774 * A + 0.2158037573 * B) ** 3;
-  const m = (L - 0.1055613458 * A - 0.0638541728 * B) ** 3;
-  const s = (L - 0.0894841775 * A - 1.2914855480 * B) ** 3;
-  const back = c => LIN_BYTE[c <= 0 ? 0 : c >= 1 ? 4096 : (c * 4096 + 0.5) | 0];
-  o[0] = back(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s);
-  o[1] = back(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s);
-  o[2] = back(-0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s);
-  // the target is already in OKLab here, so no round trip is needed
-  if (short) return snap4Lab(L, A, B, o[0], o[1], o[2], o);
-  return o;
+/* Identifies the result of the pixel stages. Every setting they read has to be
+   in here, or changing it would return the old result. */
+function pixelKey(w, h, o) {
+  return [w, h, o.alphaThreshold, o.short, o.limit, o.beta, o.flat, o.glyph].join("/");
 }
 
-/* Turns a stretch of the reading order into
-   one painted color, records what the tag was, and keeps the error tally. */
-function makePainter(data, w, alphaThreshold, short, cells, palette, shown) {
-  const hex = short ? hex3 : hex6;
-  const src = [0, 0, 0], plab = [0, 0, 0];
-  let sumSq = 0, worst = 0, seen = 0;
-  return {
-    // from and to are raw pixel indices; transparent ones are skipped
-    paint(from, to, r, g, b) {
-      const tag = hex(r, g, b);
-      let idx = palette.length - 1;
-      if (idx < 0 || palette[idx] !== tag) { idx = palette.length; palette.push(tag); }
-      oklab(r, g, b, plab);
-      for (let i = from; i < to; i++) {
-        if (data[i * 4 + 3] < alphaThreshold) continue;
-        cells[i] = idx;
-        shown[i * 4] = r; shown[i * 4 + 1] = g; shown[i * 4 + 2] = b; shown[i * 4 + 3] = 255;
-        oklab(data[i * 4], data[i * 4 + 1], data[i * 4 + 2], src);
-        const a = src[0] - plab[0], b2 = src[1] - plab[1], c = src[2] - plab[2];
-        const e = a * a + b2 * b2 + c * c;
-        sumSq += e; if (e > worst) worst = e; seen++;
-      }
-    },
-    stats() {
-      return { rmse: Math.sqrt(sumSq / Math.max(1, seen)) * 100, maxErr: Math.sqrt(worst) * 100 };
-    },
-  };
-}
 
-/* Read RGBA bytes into per-pixel color tags, merging neighbours into runs of
-   one color while doing it.
+/* ---------------- pixels to colors */
 
-   A run is a stretch of the reading order, wrapping across rows exactly the
-   way the color tag does, and it paints one color. Transparent pixels neither
-   join nor break a run, since they draw nothing and the tag carries across
-   them. Trailing transparent pixels on a row are dropped: they cost
-   characters and change nothing.
+/* Picks a color for every pixel, merging similar neighbors into runs.
 
-   Pixels come back as indices into a palette of tag strings, in one flat
-   typed array. Two runs that paint the same color share an index when they
-   are adjacent, which is the only case where it changes what the encoder
-   emits, since any run in between resets the tag anyway. */
+   A run follows the reading order and wraps across rows, as the color tag
+   does. Transparent pixels don't end a run, since the tag carries over them.
+   Those at the end of a row are dropped by rowEnd, as they'd only cost bytes.
+
+   Neighboring runs with the same color share a palette index, so encode can
+   compare indices instead of strings. */
 function readCells(data, w, h, o) {
   const { alphaThreshold, short } = o;
   const cells = new Int32Array(w * h).fill(-1);   // -1 is transparent
@@ -536,68 +458,194 @@ function readCells(data, w, h, o) {
     for (let x = 0; x < w; x++) if (data[(y * w + x) * 4 + 3] >= alphaThreshold) end = x + 1;
     rowEnd[y] = end;
   }
-  const painter = makePainter(data, w, alphaThreshold, short, cells, palette, shown);
-  const runs = mergePelt(data, w, h, o, painter);
-  return Object.assign({ cells, palette, rowEnd, shown, runs }, painter.stats());
+  const lab = labOf(data);
+  const weights = flatWeights(data, lab, w, h, alphaThreshold);
+  const painter = makePainter(data, lab, alphaThreshold, short, weights, cells, palette, shown);
+  // the painter gets strength 1, so the reported error is comparable between
+  // different strengths
+  const pull = o.flat === 1 ? weights : weights.map(v => Math.pow(v, o.flat));
+  mergePelt(data, lab, w, h, o, pull, painter);
+  return Object.assign({ cells, palette, rowEnd, shown }, painter.stats());
 }
 
-/* PELT: exact least-squares segmentation of the reading order, trading total
-   squared error against one penalty per run. Segment cost comes from prefix
-   sums, so any candidate split is O(1):
+/* Paints runs into cells, palette and shown, and adds up the color error. */
+function makePainter(data, lab, alphaThreshold, short, weights, cells, palette, shown) {
+  const hex = short ? hex3 : hex6;
+  const plab = [0, 0, 0];
+  let sumSq = 0, worst = 0, seen = 0;
+  return {
+    // from and to are pixel indices; transparent ones are skipped
+    paint(from, to, r, g, b) {
+      const tag = hex(r, g, b);
+      let idx = palette.length - 1;
+      if (idx < 0 || palette[idx] !== tag) { idx = palette.length; palette.push(tag); }
+      oklab(r, g, b, plab);
+      for (let i = from; i < to; i++) {
+        if (data[i * 4 + 3] < alphaThreshold) continue;
+        cells[i] = idx;
+        shown[i * 4] = r; shown[i * 4 + 1] = g; shown[i * 4 + 2] = b; shown[i * 4 + 3] = 255;
+        const dl = lab[i * 3] - plab[0], da = lab[i * 3 + 1] - plab[1], db = lab[i * 3 + 2] - plab[2];
+        const e = dl * dl + da * da + db * db;
+        sumSq += e * weights[i]; if (e > worst) worst = e; seen += weights[i];
+      }
+    },
+    stats() {
+      return { rmse: Math.sqrt(sumSq / (seen || 1)) * 100, maxErr: Math.sqrt(worst) * 100 };
+    },
+  };
+}
 
-     SSE(s,t) = sum|p|^2 - |sum p|^2 / n
+/* How much each pixel's color error counts: more in flat areas, less in busy
+   ones.
 
-   Candidates that can never beat the current best are pruned, which keeps it
-   near linear on real pictures. There is no bound on how far one pixel may
-   move; the penalty only controls the total. */
-const PELT_MAX_CANDIDATES = 4096;
-function mergePelt(data, w, h, o, painter) {
-  const { alphaThreshold, short, lambda } = o;
-  const total = w * h;
+   Merging follows the rows, so it can't tell that a pixel belongs to a vertical
+   line. Unweighted, it drops faint vertical lines on plain backgrounds, where
+   they are easy to see, and keeps detail in busy areas, where it isn't.
 
-  // gather the opaque pixels, one weighted point per stretch of equal colors.
-  // splitting such a stretch never pays, and as separate points every pixel of
-  // it would survive pruning, which made flat areas quadratic
+   Busyness is how much neighboring pixels differ, as a low percentile over the
+   surroundings. Lines and small text cover few pixels, so an area with only
+   those still counts as flat. */
+const FLAT_GRID = 4, FLAT_REACH = 10, FLAT_RANK = 0.35;
+const WEIGHT_MIN = 0.12, WEIGHT_MAX = 10, WEIGHT_FALLOFF = 2.5;
+const weightsOf = new WeakMap();    // moving the quality slider reuses these
+function flatWeights(data, lab, w, h, alphaThreshold) {
+  const had = weightsOf.get(data);
+  if (had && had.w === w && had.alphaThreshold === alphaThreshold) return had.weights;
+
+  const busy = busyGrid(colorSteps(data, lab, w, h, alphaThreshold), w, h);
+  const gw = Math.ceil(w / FLAT_GRID) + 1;
+  const weights = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) {
+    const gy = (y / FLAT_GRID) | 0, v = y / FLAT_GRID - gy;
+    for (let x = 0; x < w; x++) {
+      const gx = (x / FLAT_GRID) | 0, u = x / FLAT_GRID - gx, g = gy * gw + gx;
+      const b = (busy[g] * (1 - u) + busy[g + 1] * u) * (1 - v) +
+                (busy[g + gw] * (1 - u) + busy[g + gw + 1] * u) * v;
+      weights[y * w + x] = Math.max(WEIGHT_MIN, 1 / (1 / WEIGHT_MAX + WEIGHT_FALLOFF * b));
+    }
+  }
+  weightsOf.set(data, { w, alphaThreshold, weights });
+  return weights;
+}
+
+/* Each pixel's average color distance to its left and upper neighbors, or -1
+   where it's transparent. */
+function colorSteps(data, lab, w, h, alphaThreshold) {
+  const solid = i => data[i * 4 + 3] >= alphaThreshold;
+  const distance = (i, j) => Math.sqrt(
+    (lab[i * 3] - lab[j * 3]) ** 2 +
+    (lab[i * 3 + 1] - lab[j * 3 + 1]) ** 2 +
+    (lab[i * 3 + 2] - lab[j * 3 + 2]) ** 2);
+  const steps = new Float32Array(w * h).fill(-1);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      if (!solid(i)) continue;
+      const left = x && solid(i - 1) ? distance(i, i - 1) : 0;
+      const up = y && solid(i - w) ? distance(i, i - w) : 0;
+      steps[i] = (left + up) * 50;                 // the average, times 100
+    }
+  }
+  return steps;
+}
+
+/* Busyness at every FLAT_GRID-th pixel. The extra row and column mean that every
+   pixel has four grid points to interpolate between. */
+function busyGrid(steps, w, h) {
+  const gw = Math.ceil(w / FLAT_GRID) + 1, gh = Math.ceil(h / FLAT_GRID) + 1;
+  const busy = new Float32Array(gw * gh), near = new Float32Array((FLAT_REACH + 1) ** 2);
+  for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) {
+    const cx = Math.min(w - 1, gx * FLAT_GRID), cy = Math.min(h - 1, gy * FLAT_GRID);
+    let m = 0;
+    for (let y = cy - FLAT_REACH; y <= cy + FLAT_REACH; y += 2) {
+      if (y < 0 || y >= h) continue;
+      // every other pixel, staggered so that no column is always skipped
+      for (let x = cx - FLAT_REACH + ((y >> 1) & 1); x <= cx + FLAT_REACH; x += 2) {
+        if (x >= 0 && x < w && steps[y * w + x] >= 0) near[m++] = steps[y * w + x];
+      }
+    }
+    busy[gy * gw + gx] = m ? near.subarray(0, m).sort()[(m * FLAT_RANK) | 0] : 0;
+  }
+  return busy;
+}
+
+/* Merges the picture into runs and paints each with its average color. */
+function mergePelt(data, lab, w, h, o, weights, painter) {
+  const points = gatherPoints(data, lab, w * h, o.alphaThreshold, weights);
+  if (!points.n) return;
+  // o.beta is for squared errors of colors times 100
+  const cuts = segment(points, Math.max(0, o.beta) / 1e4);
+
+  const { n, at, pN, pL, pA, pB } = points;
+  const out = [0, 0, 0];
+  for (let c = 0; c + 1 < cuts.length; c++) {
+    const s = cuts[c], t = cuts[c + 1], m = pN[t] - pN[s];
+    oklabToRgb((pL[t] - pL[s]) / m, (pA[t] - pA[s]) / m, (pB[t] - pB[s]) / m, o.short, out);
+    painter.paint(at[s], t < n ? at[t] : w * h, out[0], out[1], out[2]);
+  }
+}
+
+/* The opaque pixels as weighted points, one for each stretch of equal colors.
+   Splitting such a stretch never helps, and without this step large flat areas
+   make PELT quadratic.
+
+   `at` is the pixel each point starts at. The rest are prefix sums of weight,
+   the three OKLab channels, and squared length. */
+function gatherPoints(data, lab, total, alphaThreshold, weights) {
+  const rgb = i => (data[i * 4] << 16) | (data[i * 4 + 1] << 8) | data[i * 4 + 2];
   let n = 0;
   for (let i = 0, last = -1; i < total; i++) {
     if (data[i * 4 + 3] < alphaThreshold) continue;
-    const c = (data[i * 4] << 16) | (data[i * 4 + 1] << 8) | data[i * 4 + 2];
+    const c = rgb(i);
     if (c !== last) { n++; last = c; }
   }
-  if (!n) return 0;
+
   const at = new Int32Array(n), pN = new Float64Array(n + 1);
   const pL = new Float64Array(n + 1), pA = new Float64Array(n + 1);
   const pB = new Float64Array(n + 1), pQ = new Float64Array(n + 1);
-  const lab = [0, 0, 0];
-  let k = 0, first = -1, count = 0, color = -1;
+  let k = 0, first = -1, weight = 0, color = -1;
   const close = () => {
-    if (!count) return;
-    oklab(color >> 16, (color >> 8) & 255, color & 255, lab);
+    if (!weight) return;
+    const l = lab[first * 3], a = lab[first * 3 + 1], b = lab[first * 3 + 2];
     at[k] = first;
-    pN[k + 1] = pN[k] + count;
-    pL[k + 1] = pL[k] + count * lab[0];
-    pA[k + 1] = pA[k] + count * lab[1];
-    pB[k + 1] = pB[k] + count * lab[2];
-    pQ[k + 1] = pQ[k] + count * (lab[0] * lab[0] + lab[1] * lab[1] + lab[2] * lab[2]);
+    pN[k + 1] = pN[k] + weight;
+    pL[k + 1] = pL[k] + weight * l;
+    pA[k + 1] = pA[k] + weight * a;
+    pB[k + 1] = pB[k] + weight * b;
+    pQ[k + 1] = pQ[k] + weight * (l * l + a * a + b * b);
     k++;
   };
   for (let i = 0; i < total; i++) {
     if (data[i * 4 + 3] < alphaThreshold) continue;
-    const c = (data[i * 4] << 16) | (data[i * 4 + 1] << 8) | data[i * 4 + 2];
-    if (c === color) { count++; continue; }
+    const c = rgb(i);
+    if (c === color) { weight += weights[i]; continue; }
     close();
-    first = i; count = 1; color = c;
+    first = i; weight = weights[i]; color = c;
   }
   close();
+  return { n, at, pN, pL, pA, pB, pQ };
+}
+
+/* Splits the points into segments of similar color, minimizing total squared
+   error plus beta per segment. Returns the boundaries, both ends included.
+
+   This is PELT (Killick et al. 2012), a dynamic program over the last boundary.
+   F[t] is the best cost of the first t points, and candidates that can't win
+   anymore are dropped. Prefix sums give the error of any segment in O(1):
+
+     sum|p|^2 - |sum p|^2 / n
+
+   There is no limit on the error of a single pixel. */
+const PELT_MAX_CANDIDATES = 4096;
+function segment(points, beta) {
+  const { n, pN, pL, pA, pB, pQ } = points;
   const cost = (s, t) => {
     const m = pN[t] - pN[s];
     const dl = pL[t] - pL[s], da = pA[t] - pA[s], db = pB[t] - pB[s];
     const v = (pQ[t] - pQ[s]) - (dl * dl + da * da + db * db) / m;
-    return v > 0 ? v : 0;      // clamp the float dust on a constant run
+    return v > 0 ? v : 0;      // rounding can take it just below 0
   };
 
-  // lambda is quoted in the same units as the sliders, so square and rescale
-  const pen = Math.max(0, lambda) / 1e4;
   const F = new Float64Array(n + 1), back = new Int32Array(n + 1);
   const cands = new Int32Array(PELT_MAX_CANDIDATES + 1);
   let nc = 1; cands[0] = 0;
@@ -607,16 +655,16 @@ function mergePelt(data, w, h, o, painter) {
     let best = Infinity, bestS = 0;
     for (let c = 0; c < nc; c++) {
       const s = cands[c];
-      const v = F[s] + cost(s, t) + pen;
+      const v = F[s] + cost(s, t) + beta;
       if (v < best) { best = v; bestS = s; }
     }
     F[t] = best; back[t] = bestS;
     let keep = 0;
     for (let c = 0; c < nc; c++) {
       const s = cands[c];
-      if (F[s] + cost(s, t) <= best) cands[keep++] = s;   // K is 0 for squared error
+      if (F[s] + cost(s, t) <= best) cands[keep++] = s;   // else it can never win again
     }
-    if (keep >= PELT_MAX_CANDIDATES) {                    // safety valve
+    if (keep >= PELT_MAX_CANDIDATES) {                    // drop the oldest
       cands.copyWithin(0, keep - PELT_MAX_CANDIDATES + 1, keep);
       keep = PELT_MAX_CANDIDATES - 1;
       capped++;
@@ -626,33 +674,21 @@ function mergePelt(data, w, h, o, painter) {
   }
   if (capped) console.warn("PELT candidate cap hit on " + capped + " of " + n + " positions");
 
-  // walk the splits back, then paint each segment
   const cuts = [];
   for (let t = n; t > 0; t = back[t]) cuts.push(t);
   cuts.push(0);
-  cuts.reverse();
-  // each segment paints its average, which minimises the squared error of
-  // its members; the nearest representable color to that average is then
-  // what oklabToRgb picks
-  const out = [0, 0, 0];
-  for (let c = 0; c + 1 < cuts.length; c++) {
-    const s = cuts[c], t = cuts[c + 1], m = pN[t] - pN[s];
-    oklabToRgb((pL[t] - pL[s]) / m, (pA[t] - pA[s]) / m, (pB[t] - pB[s]) / m, short, out);
-    painter.paint(at[s], t < n ? at[t] : total, out[0], out[1], out[2]);
-  }
-  return cuts.length - 1;
+  return cuts.reverse();
 }
 
-/* Greedy pack into components. A color tag and the pixel it applies to are
-   one indivisible unit, so a split never lands inside a tag or orphans one.
-   Color is sticky within a component and resets at every boundary. */
-/* The game limits a component to a number of UTF-8 bytes, not characters,
-   and the two glyphs are not cheap there: both sit in the three-byte range.
-   The line break and the tags are plain ASCII, one byte a character. Every
-   length below is in bytes. */
-const GLYPH_BYTES = 3;        // U+2003 and U+2588 alike
-const BR_BYTES = 1;           // \r
 
+/* ---------------- colors to text */
+
+/* Writes the colors as text, starting a new chunk whenever one is full. A tag
+   stays with the pixel it colors, and every chunk starts without a color.
+
+   The game limits components by UTF-8 bytes, so all lengths here are bytes. */
+const GLYPH_BYTES = 3;        // the same for EM, BAR and BLOCK
+const BR_BYTES = 1;           // \r
 function encode(cells, palette, rowEnd, w, h, limit, short, glyph) {
   const tagLen = short ? 13 : 16;             // <color="rgb"> or <color="rrggbb">
   const worst = tagLen + GLYPH_BYTES;
@@ -703,51 +739,143 @@ function encode(cells, palette, rowEnd, w, h, limit, short, glyph) {
   return { chunks, tags };
 }
 
-/* Text right runs along world -X, up along world +Z. */
-/* Set once at the top of the file. Outside a browser, where that script has
-   not run, this reads as "dev". */
-const VERSION = typeof IMG2BRZ_VERSION === "string" ? IMG2BRZ_VERSION : "dev";
 
-/* A pixel is a heavy bar in Iosevka Term, squashed square by WidthScale. The
-   game misbehaves with text under 0.1cm, and it is the text that has to stay
-   over that, not the glyph: a thin bar makes a far smaller pixel than a full
-   block at the same text size.
+/* ---------------- text to bricks */
 
-   Everything follows from the font, in thousandths of an em. The bar is 500
-   wide, the full advance, and spans 278 to 402. LineHeight is the ink height of
-   "Hello", 743, whose top is at 735, and that top is what hangs from the anchor.
-   The natural line pitch is 40/32 em, and one unit of LineOffset is 1/32 em.
+/* Every brick of the prefab: the ones with text, the textless wedges that
+   complete a cube, and the padding. */
+function placeBricks(chunks, opts) {
+  const { w, h, px, planeY } = opts;
 
-     LineHeight   2cm * 743 / 124           per 2cm pixel
-     WidthScale   124 / 500
-     LineOffset   32 * 0.124 - 40
-     base Y       2cm * (735 - 402) / 124   per 2cm pixel
+  /* The box the bricks fill, in whole micros, since the game places prefabs best
+     on that grid. It shares the picture's top left corner and is rounded down,
+     so the picture can extend past it by under 2cm at the bottom and right.
 
-   The price is large text and a large offset, and the game caps both, so
-   pixels over a stud across use the full block instead. That one is 500 wide
-   and spans -285 to 965, and its rows already sit exactly one glyph apart. */
-const BIG_PIXEL = { glyph: BLOCK, lineHeight: 1.1888, widthScale: 2.5, lineOffset: 0, baseY: -0.368 };
-const RIGHT_X = -1;
+     The 0.01 is for sizes that should be whole but come out as 29.999... */
+  const cubes = len => Math.max(1, Math.floor((len + 0.01) / 2));
+  const boxW = 2 * cubes(w * px), boxH = 2 * cubes(h * px);
 
-/* The client that wrote the reference clipboards. Cosmetic, but brs-js's
-   default of CL0 marks the bundle as coming from nowhere. */
-const GAME_VERSION = "CL15526";
+  const textBricks = placeText(chunks, boxW, boxH, opts);
+  const outside = textBricks.filter(b => b.position[2] < 0).length;
+  const fillerBricks = shapeBricks(textBricks, boxW);
+  const padding = padBox(textBricks, boxW, boxH, planeY);
 
-/* One anchor micro per component. It wants to sit exactly where that
-   component's text starts drawing: the left edge of its first row, which
-   makes both offsets zero. If that cell is taken it looks for the nearest
-   free one, and it never leaves the picture's own rectangle, so the bottom
-   rows do not hang a micro out below the image. Wherever it ends up, its
-   offset is measured from there, so the text still lands on the pixel it
-   belongs to.
+  /* Bricks that didn't fit are below the box. Positions have to be positive, so
+     move everything up. */
+  const all = [...textBricks, ...fillerBricks, ...padding];
+  const lift = Math.max(0, ...textBricks.map(b => MICRO_HALF - b.position[2]));
+  for (const b of all) b.position[2] += lift;
 
-   In-plane coordinates: u runs right along the text, v runs up. */
-/* Micros can't overlap, but six micro wedges share one 2cm cube without
-   touching, and together they fill it exactly. Each is turned so its text
-   reads upright on the same plane a plain micro's does, so an anchor's offset
-   doesn't depend on which of these carries it. The last two only get there
-   with their text turned by 180 degrees, so they come last. The two marked
-   front are the ones whose faces make up the front of a full cube. */
+  return { textBricks, fillerBricks, padding, outside };
+}
+
+/* Gives each chunk a brick on the 2cm grid, near the row its text starts at.
+   Offsets are measured from the brick, so the text draws in the right place
+   wherever the brick is.
+
+   Bricks fill columns from the left, using as few as possible. If even all
+   columns are too few, up to six wedges share each cube.
+
+   Each brick takes the earlier of two slots, but always after the previous one:
+     want   the start of the row it would like
+     seat   the last slot that still leaves room for the bricks after it
+   Without the seat, many chunks in a few rows would push the last ones out of
+   the bottom. The first brick always gets the top left corner. */
+function placeText(chunks, boxW, boxH, opts) {
+  const { h, px, baseY, baseZ, planeY } = opts;
+  const n = chunks.length;
+  const rows = boxH / 2;
+  const cols = Math.min(boxW / 2, Math.max(1, Math.ceil(n / rows)));
+  // 1 unless there are more bricks than cubes
+  const perCube = Math.min(WEDGES.length, Math.max(1, Math.ceil(n / (rows * cols))));
+  const wide = cols * perCube;                        // slots per row of cubes
+  const cells = rows * wide;
+
+  let prev = -1;
+  return chunks.map((chunk, i) => {
+    const want = Math.min(rows - 1, Math.round((chunk.startRow / h) * (rows - 1)));
+    const seat = Math.max(i, cells - n + i);
+    const at = Math.min(Math.max(want * wide, prev + 1), seat);
+    prev = at;
+    const row = (at / wide) | 0, col = ((at - row * wide) / perCube) | 0;
+    return {
+      chunk,
+      position: [2 * col + MICRO_HALF, planeY, boxH - 2 * row - MICRO_HALF],
+      // from the brick's top left corner to where its text starts
+      offset: {
+        X: trim(-2 * col),
+        Y: trim(2 * row - chunk.startRow * px + baseY),
+        Z: trim(baseZ || 0),
+      },
+    };
+  });
+}
+
+/* Sets the shape and color of each text brick, and returns the textless wedges
+   that go with them.
+
+   Green shows which way the prefab faces while placing it. It marks the left
+   column, or the front of each cube if there is only one column. A front needs
+   a full cube, so there the missing wedges are added without text. */
+function shapeBricks(textBricks, boxW) {
+  const thin = boxW === 2;
+  const inCube = new Map();
+  for (const b of textBricks) {
+    const key = b.position.join();
+    if (!inCube.has(key)) inCube.set(key, []);
+    inCube.get(key).push(b);
+  }
+
+  const fillerBricks = [];
+  for (const cube of inCube.values()) {
+    cube.forEach((b, k) => {
+      b.shape = thin || cube.length > 1 ? WEDGES[k] : MICRO;
+      b.green = thin ? !!b.shape.front : b.position[0] === MICRO_HALF;
+    });
+    if (thin) for (const shape of WEDGES.slice(cube.length)) fillerBricks.push({
+      position: cube[0].position.slice(), shape, green: !!shape.front,
+    });
+  }
+  return fillerBricks;
+}
+
+/* The red brick makes the prefab as large as the picture. It has the bottom
+   right corner, and the first text brick has the top left.
+
+   It covers up to a quarter of the picture. A quarter ends up in a different
+   corner for each way the prefab can be turned or flipped, so it also shows how
+   the prefab is being placed. It is smaller if text bricks are in the way, and
+   left out if one is in its corner. */
+function padBox(textBricks, boxW, boxH, planeY) {
+  const clear = (x0, x1, z0, z1) => !textBricks.some(b =>
+    b.position[0] > x0 && b.position[0] < x1 &&
+    b.position[2] > z0 && b.position[2] < z1);
+  const padding = [];
+
+  let left = boxW, top = 2;
+  if (clear(boxW - 2, boxW, 0, 2)) {
+    left -= 2;
+    while (top + 2 <= boxH / 2 && clear(left, boxW, top, top + 2)) top += 2;
+    while (left - 2 >= boxW / 2 && clear(left - 2, left, 0, top)) left -= 2;
+    padding.push({
+      position: [(left + boxW) / 2, planeY, top / 2],
+      size: [(boxW - left) / 2, MICRO_HALF, top / 2],
+    });
+  }
+
+  // a green micro in the bottom left, if there's room
+  if (left > 0 && clear(0, 2, 0, 2)) padding.push({
+    position: [MICRO_HALF, planeY, MICRO_HALF],
+    size: [MICRO_HALF, MICRO_HALF, MICRO_HALF],
+    green: true,
+  });
+  return padding;
+}
+
+/* Micros can't overlap, but six wedges fill one micro's cube exactly. Each is
+   turned so that its text has the same position and direction as a micro's.
+   The last two need their text rotated by 180 degrees for that. The two with
+   `front` make up the front face of the cube. */
 const MICRO = { asset: 0, direction: 4, rotation: 3, face: 1, turn: 0 };
 const WEDGES = [
   { asset: 1, direction: 4, rotation: 1, face: 0, turn: 0 },
@@ -757,272 +885,46 @@ const WEDGES = [
   { asset: 1, direction: 5, rotation: 3, face: 1, turn: 180 },
   { asset: 2, direction: 2, rotation: 2, face: 4, turn: 180 },
 ];
-const GREEN = [0, 255, 0];
-const BRICK_ASSETS = [
-  "PB_DefaultMicroBrick",
-  "PB_DefaultMicroWedgeHalfInnerCornerInverted",
-  "PB_DefaultMicroWedgeHalfInnerCorner",
-];
 
-/* One anchor micro per component, laid out on a 2cm grid over the picture.
+function trim(v) { return Math.round(v * 1e6) / 1e6; }   // removes float noise
 
-   The old rule put each anchor where its own text starts and shoved it aside
-   when that cell was taken, which piled anchors up wherever chunks were
-   densest and left the last rows trailing far to the right. This one decides
-   the shape first: enough columns for every anchor to fit in the rows the
-   picture has, then each anchor's wanted row comes from mapping its start row
-   across the whole picture height onto those rows.
 
-   Placing them is one forward pass over two positions per anchor. Its seat is
-   where it would sit if every anchor were packed against the bottom right,
-   filling right to left and bottom to top. Its wanted cell is the first
-   column of the row it asks for. Each anchor takes the earlier of the two,
-   never before the anchor ahead of it, so a crowd wanting one row fills that
-   row from the left and spills down, but only as far as its seat.
+/* ---------------- bricks to a save */
 
-   The seat is what keeps the picture evenly covered. Without it a dense band
-   cascades downward until the surplus falls off the bottom edge; with it the
-   bottom rows stay packed and the overflow spreads back up. The first anchor
-   still lands on the top left cell: its text starts there and nothing
-   precedes it.
+/* The save object plus its write options, ready for writeBrzLegacy. */
+function buildSave(placed, opts) {
+  const { showBricks, name } = opts;
 
-   Wherever it lands, its offset is measured from there, so the text still
-   draws on the pixel it belongs to. */
-function planAnchors(chunks, opts) {
-  const { w, h, px, baseX, baseY, baseZ, planeY } = opts;
-
-  /* Bricks are 2cm cubes and the game places them best on a 2cm grid, so the
-     box they cover is a whole number of them, floored rather than rounded up.
-     The picture's top left corner is pinned to that box's, which leaves the
-     picture spilling past the bottom and right edges by under 2cm rather than
-     leaving a strip of the box empty. Everything the layout needs, the anchor
-     cells and the marker alike, then lands on one grid. */
-  /* The hair of slack is for sizes meant to be whole that come out just under,
-     like 29.999..., which would otherwise lose an entire cube. */
-  const cubes = len => Math.max(1, Math.floor((len + 0.01) / 2));
-  const boxW = 2 * cubes(w * px);
-  const boxH = 2 * cubes(h * px);
-  const u0 = -boxW, v0 = boxH;
-
-  // cell centers sit a centimeter inside each edge of the box
-  const box = { xMin: MICRO_HALF, xMax: boxW - MICRO_HALF,
-                zMin: MICRO_HALF, zMax: boxH - MICRO_HALF };
-  const roomy = box.xMin <= box.xMax && box.zMin <= box.zMax;
-
-  const rows = boxH / 2, colsFit = boxW / 2;
-  const n = chunks.length;
-  const cols = Math.min(colsFit, Math.max(1, Math.ceil(n / rows)));
-
-  const taken = new Set();
-  const out = [];
-  let outside = 0;
-
-  // share cubes only once there are more anchors than cubes
-  const perCube = Math.min(WEDGES.length, Math.max(1, Math.ceil(n / (rows * cols))));
-  const wide = cols * perCube;                        // anchors per row of cubes
-  const cells = rows * wide;
-  const inCube = new Map();
-  let prev = -1;
-  for (let i = 0; i < n; i++) {
-    const c = chunks[i];
-    const want = rows <= 1 ? 0
-      : Math.min(rows - 1, Math.round((c.startRow / h) * (rows - 1)));
-    const seat = Math.max(i, cells - n + i);          // packed against the end
-    const at = Math.min(Math.max(want * wide, prev + 1), seat);
-    prev = at;
-    const r = (at / wide) | 0, col = ((at - r * wide) / perCube) | 0;
-    const x = 2 * col + MICRO_HALF;                   // right runs along +X
-    const z = v0 - 2 * r - MICRO_HALF;
-    taken.add(x + "," + z);
-    if (x < box.xMin || x > box.xMax || z < box.zMin || z > box.zMax) outside++;
-
-    /* Where the text has to start against where this brick's top left corner
-       is. Both sit on the grid, so these come out exact. */
-    const key = x + "," + z;
-    if (!inCube.has(key)) inCube.set(key, []);
-    inCube.get(key).push(out.length);
-    out.push({
-      position: [x, planeY, z],
-      offset: {
-        X: round4(-2 * col + baseX),
-        Y: round4(2 * r - c.startRow * px + baseY),
-        Z: round4(baseZ || 0),        // a flat nudge out of the face, unscaled
-      },
-      chunk: c,
-    });
-  }
-
-  /* Green shows which way the prefab faces while it's being placed: the left
-     column, or for a picture one cube wide, where that would be everything,
-     the front of each cube. That takes a full cube, so whichever wedges have no
-     text to carry are added without any. */
-  const thin = boxW === 2;
-  const fillers = [];
-  for (const ids of inCube.values()) {
-    ids.forEach((id, k) => {
-      const a = out[id];
-      a.brick = thin || ids.length > 1 ? WEDGES[k] : MICRO;
-      a.green = thin ? !!a.brick.front : a.position[0] === MICRO_HALF;
-    });
-    if (thin) for (let k = ids.length; k < WEDGES.length; k++) fillers.push({
-      position: out[ids[0]].position.slice(), brick: WEDGES[k], green: !!WEDGES[k].front,
-    });
-  }
-
-  /* The red brick pads the bricks' bounding box out to the picture: it holds the
-     bottom right corner, and the first anchor always holds the top left. It
-     fills up to a quarter of the picture and no more, because a brick in one
-     quarter ends up in a different corner for every way the prefab can be
-     turned or flipped, which shows how it's being placed at any size.
-
-     It starts as one micro in the corner, then grows up and then left until it
-     has its quarter or an anchor is in the way. Growth is in 2cm steps to keep
-     the center and half extents whole. It's skipped when there's an anchor in
-     the corner already. */
-  const markers = [];
-  let corner = null;
-  if (roomy && free(taken, box.xMax, box.zMin)) {
-    let x0 = box.xMax - MICRO_HALF, x1 = box.xMax + MICRO_HALF;
-    let z0 = box.zMin - MICRO_HALF, z1 = box.zMin + MICRO_HALF;
-    const zTop = z0 + boxH / 2, xLeft = x1 - boxW / 2;
-    const clear = (ax0, ax1, az0, az1) => !out.some(a =>
-      a.position[0] >= ax0 && a.position[0] <= ax1 &&
-      a.position[2] >= az0 && a.position[2] <= az1);
-
-    while (z1 + 2 <= zTop && clear(x0, x1, z1, z1 + 2)) z1 += 2;
-    while (x0 - 2 >= xLeft && clear(x0 - 2, x0, z0, z1)) x0 -= 2;
-
-    taken.add(box.xMax + "," + box.zMin);
-    corner = {
-      position: [(x0 + x1) / 2, planeY, (z0 + z1) / 2],
-      size: [(x1 - x0) / 2, MICRO_HALF, (z1 - z0) / 2],
-      span: [x0, x1, z0, z1],
-    };
-    markers.push(corner);
-  }
-
-  // and a single micro in the bottom left, where the first one did not reach
-  if (roomy && free(taken, box.xMin, box.zMin)) {
-    const inside = corner &&
-      box.xMin + MICRO_HALF > corner.span[0] && box.xMin - MICRO_HALF < corner.span[1] &&
-      box.zMin + MICRO_HALF > corner.span[2] && box.zMin - MICRO_HALF < corner.span[3];
-    if (!inside) {
-      taken.add(box.xMin + "," + box.zMin);
-      markers.push({
-        position: [box.xMin, planeY, box.zMin],
-        size: [MICRO_HALF, MICRO_HALF, MICRO_HALF],
-        green: true,
-      });
-    }
-  }
-
-  /* Nudge the whole grid back into positive coordinates if anything slipped
-     out. Moving every brick moves the image with it, since each offset is
-     measured from its own brick. */
-  let minX = Infinity, minZ = Infinity;
-  for (const a of out) { minX = Math.min(minX, a.position[0]); minZ = Math.min(minZ, a.position[2]); }
-  const dx = Math.max(0, MICRO_HALF - minX), dz = Math.max(0, MICRO_HALF - minZ);
-  if (dx || dz) {
-    for (const a of out) { a.position[0] += dx; a.position[2] += dz; }
-    for (const m of markers) { m.position[0] += dx; m.position[2] += dz; }
-    for (const f of fillers) { f.position[0] += dx; f.position[2] += dz; }
-  }
-
-  return { anchors: out, outside, markers, fillers, cols, rows };
-}
-
-/* Micros are 2cm cubes, so two of them clash whenever their centers are
-   within 2cm on both in-plane axes, not just when they share a cell. */
-function free(taken, x, z) {
-  for (let dx = -1; dx <= 1; dx++) {
-    for (let dz = -1; dz <= 1; dz++) {
-      if (taken.has((x + dx) + "," + (z + dz))) return false;
-    }
-  }
-  return true;
-}
-
-function round4(v) { return Math.round(v * 1e6) / 1e6; }   // trims float noise, keeps f32 precision
-
-/* The save object plus its write options, ready for writeBrzLegacy. Every
-   component field mirrors a clipboard the game itself wrote, with only the
-   text, the offsets and the material changed. */
-function buildSave(anchors, opts) {
-  const {
-    scale, font, lineHeight, widthScale, lineOffset, kerning, material, materialSlider,
-    visibleAnchors, name, markers, fillers,
-    graffitiDepth, graffitiAngle, graffitiLayer,
-  } = opts;
-
-  const textSize = scale * lineHeight;   // lineHeight is quoted at 1x
-
-  const bricks = [...anchors, ...(fillers || [])].map(a => ({
-    asset_name_index: a.brick.asset,
+  const bricks = [...placed.textBricks, ...placed.fillerBricks].map(b => ({
+    asset_name_index: b.shape.asset,
     size: [MICRO_HALF, MICRO_HALF, MICRO_HALF],
-    position: a.position,
-    direction: a.brick.direction,
-    rotation: a.brick.rotation,
-    collision: visibleAnchors
+    position: b.position,
+    direction: b.shape.direction,
+    rotation: b.shape.rotation,
+    collision: showBricks
       ? { player: true, weapon: true, interaction: true, tool: true, physics: true }
       : { player: false, weapon: false, interaction: false, tool: false, physics: false },
-    visibility: !!visibleAnchors,
+    visibility: !!showBricks,
     material_index: 0,
     material_intensity: 1,
-    color: a.green ? GREEN : [255, 255, 255],
-    components: !a.chunk ? [] : [{
-      type: "Component_TextDisplay",
-      data: {
-        Text: a.chunk.text,
-        Font: 0,
-        Rotation: a.brick.turn,
-        Skew: 0,
-        Kerning: kerning,
-        LineHeight: textSize,
-        WidthScale: widthScale,
-        LineOffset: lineOffset,
-        Anchor: { X: 0, Y: 0 },
-        Offset: a.offset,
-        Color: { R: 255, G: 255, B: 255, A: 255 },
-        MaterialSlider: materialSlider,
-        ShadingWidth: 2,
-        OutlineColor: { R: 0, G: 0, B: 0, A: 255 },
-        OutlineWidth: 2,
-        ScuffWidth: 0,
-        GraffitiDepthLimit: graffitiDepth,
-        GraffitiAngleLimit: graffitiAngle,
-        GraffitiLayer: graffitiLayer,
-        bEnabled: true,
-        Face: a.brick.face,
-        bAlignToWedge: false,
-        bOverrideColor: true,
-        Typeface: 0,
-        Billboard: 0,
-        Material: material,
-        Shading: 0,
-        bFlipShading: false,
-        Outline: 0,
-        bSharpCorners: true,
-        bSharpOutlines: true,
-        bOverrideOutlineColor: true,
-        bForeground: false,
-      },
-    }],
+    color: b.green ? GREEN : [255, 255, 255],
+    components: b.chunk ? [textComponent(b, opts)] : [],
   }));
 
-  for (const marker of markers || []) bricks.push({
+  for (const b of placed.padding) bricks.push({
     asset_name_index: 0,
-    size: marker.size,
-    position: marker.position,
+    size: b.size,
+    position: b.position,
     direction: 4,
-    rotation: 0,   // unrotated, so its extents are world X/Y/Z as measured
+    rotation: 0,   // unrotated, so size is along world X, Y and Z
     collision: { player: false, weapon: false, interaction: false, tool: false, physics: false },
-    visibility: !!visibleAnchors,
+    visibility: !!showBricks,
     material_index: 0,
     material_intensity: 1,
-    color: marker.green ? GREEN : [255, 0, 0],
+    color: b.green ? GREEN : [255, 0, 0],
   });
 
-  // bricks sharing an assembly id are what the game calls grouped
+  // bricks with the same assembly id are grouped in game
   for (const b of bricks) b.assembly_id = 1;
 
   const save = {
@@ -1032,7 +934,7 @@ function buildSave(anchors, opts) {
   };
   const now = stamp(new Date());
   const write = {
-    externalAssets: [{ type: "BrickFontDescriptor", name: font }],
+    externalAssets: [{ type: "BrickFontDescriptor", name: FONT }],
     bundle: {
       name: name || "img2brz",
       description: "",
@@ -1046,16 +948,86 @@ function buildSave(anchors, opts) {
   return { save, write };
 }
 
-/* The game's own prefab bounds cover the bricks only and ignore the text they
-   draw, so this does the same.
+/* The fields are those of a prefab copied in game. Only the ones that use `b` or
+   `o` differ. */
+function textComponent(b, o) {
+  return {
+    type: "Component_TextDisplay",
+    data: {
+      Text: b.chunk.text,
+      Font: 0,
+      Rotation: b.shape.turn,
+      Skew: 0,
+      Kerning: 0,
+      LineHeight: o.scale * o.lineHeight,   // which is quoted at 1x
+      WidthScale: o.widthScale,
+      LineOffset: o.lineOffset,
+      Anchor: { X: 0, Y: 0 },
+      Offset: b.offset,
+      Color: { R: 255, G: 255, B: 255, A: 255 },
+      MaterialSlider: o.materialSlider,
+      ShadingWidth: 2,
+      OutlineColor: { R: 0, G: 0, B: 0, A: 255 },
+      OutlineWidth: 2,
+      ScuffWidth: 0,
+      GraffitiDepthLimit: o.graffitiDepth,
+      GraffitiAngleLimit: o.graffitiAngle,
+      GraffitiLayer: o.graffitiLayer,
+      bEnabled: true,
+      Face: b.shape.face,
+      bAlignToWedge: false,
+      bOverrideColor: true,
+      Typeface: 0,
+      Billboard: 0,
+      Material: o.material,
+      Shading: 0,
+      bFlipShading: false,
+      Outline: 0,
+      bSharpCorners: true,
+      bSharpOutlines: true,
+      bOverrideOutlineColor: true,
+      bForeground: false,
+    },
+  };
+}
 
-   The pivot is read in the frame you get after adding addedGlobalGridOffset,
-   and every prefab the game writes centers that frame on the bounds: the
-   offset is minus the center of the brick box, leaving the pivot center at
-   the origin. Writing a zero offset and a pivot sitting out at the box center
-   describes the same geometry but the game does not place it correctly, so
-   match what the game writes. Brick coordinates are whole centimeters, so a
-   box with an odd span leaves half a centimeter in the pivot center. */
+const GREEN = [0, 255, 0];
+const BRICK_ASSETS = [
+  "PB_DefaultMicroBrick",
+  "PB_DefaultMicroWedgeHalfInnerCornerInverted",
+  "PB_DefaultMicroWedgeHalfInnerCorner",
+];
+
+/* The game version the prefabs were modeled on. Only informative. */
+const GAME_VERSION = "CL15526";
+
+/* How a pixel is drawn, for pixels of 2cm. scale takes care of other sizes.
+
+   The game clamps text size to between 0.1 and 200cm. A thin bar needs much
+   larger text than a full block for the same pixel, which allows smaller
+   pixels. Above 1 stud per pixel the text would get too large, and the full
+   block is used.
+
+   The values follow from the font, in thousandths of an em. Text size is the
+   height of "Hello", 743, and the text hangs from the top of it, at 735. Rows
+   are 40/32 em apart, and LineOffset adds 1/32 em per unit. The bar is 500 wide
+   and spans 278 to 402, so it is 124 high:
+
+     lineHeight   2cm * 743 / 124
+     widthScale   124 / 500
+     lineOffset   32 * 0.124 - 40
+     baseY        2cm * (735 - 402) / 124
+
+   The block is 500 wide and spans -285 to 965. */
+const FONT = "IosevkaTerm";
+const PIXEL = { glyph: BAR, lineHeight: 11.983871, widthScale: 0.248, lineOffset: -36.032, baseY: 5.370968 };
+const BIG_PIXEL = { glyph: BLOCK, lineHeight: 1.1888, widthScale: 2.5, lineOffset: 0, baseY: -0.368 };
+
+/* The prefab's bounds, which cover the bricks but not the text, as in game.
+
+   addedGlobalGridOffset has to move the center of the bounds to the origin.
+   Leaving it at zero and giving the real center instead places the prefab
+   wrong. It has to be whole, so an odd size leaves the center 0.5cm off. */
 function makePrefab(bricks) {
   const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
   for (const b of bricks) {
@@ -1083,156 +1055,135 @@ function makePrefab(bricks) {
   };
 }
 
-/* The game stamps its bundles; brs-js leaves the fields empty, which is what
-   made the generated files stand out next to a real clipboard. */
+/* A date in the format the game uses. */
 function stamp(d) {
   const p = n => String(n).padStart(2, "0");
   return d.getFullYear() + "." + p(d.getMonth() + 1) + "." + p(d.getDate()) + "-" +
          p(d.getHours()) + "." + p(d.getMinutes()) + "." + p(d.getSeconds());
 }
 
-/* Everything above, in order. */
-/* Every setting the pixel stage reads has to appear here, or flipping one
-   silently hands back the previous result. The caller uses it too, to know
-   whether a run will redo that stage or coast on the memo. */
-function pixelKey(w, h, o) {
-  return [w, h, o.alphaThreshold, o.short, o.limit, o.lambda, o.glyph].join("/");
+
+/* ---------------- colors */
+
+/* Every pixel in OKLab, three numbers each. Cached until the image changes. */
+const labs = new WeakMap();
+function labOf(data) {
+  if (labs.has(data)) return labs.get(data);
+  const n = data.length / 4, all = new Float64Array(n * 3), lab = [0, 0, 0];
+  for (let i = 0; i < n; i++) {
+    oklab(data[i * 4], data[i * 4 + 1], data[i * 4 + 2], lab);
+    all[i * 3] = lab[0]; all[i * 3 + 1] = lab[1]; all[i * 3 + 2] = lab[2];
+  }
+  labs.set(data, all);
+  return all;
 }
 
-function convert(data, w, h, o, memo) {
-  const px = STUD_CM / o.pixelsPerStud;      // world cm covered by one pixel
-  const scale = px / 2;                      // 2cm is the 1x pixel these settings were tuned at
+/* sRGB bytes to OKLab, where distance is close to how different two colors look. */
+const SRGB_LIN = new Float64Array(256);
+for (let i = 0; i < 256; i++) {
+  const c = i / 255;
+  SRGB_LIN[i] = c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+}
+function oklab(r, g, b, o) {
+  const R = SRGB_LIN[r], G = SRGB_LIN[g], B = SRGB_LIN[b];
+  const l = Math.cbrt(0.4122214708 * R + 0.5363325363 * G + 0.0514459929 * B);
+  const m = Math.cbrt(0.2119034982 * R + 0.6806995451 * G + 0.1073969566 * B);
+  const s = Math.cbrt(0.0883024619 * R + 0.2817188376 * G + 0.6299787005 * B);
+  o[0] = 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s;
+  o[1] = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s;
+  o[2] = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s;
+  return o;
+}
 
-  /* Reading and packing the pixels is the slow half and only a few settings
-     touch it, so hand in a memo object and changing a material stays instant. */
-  const key = pixelKey(w, h, o);
-  let shown, tags, chunks, rmse, maxErr, runs;
-  if (memo && memo.key === key && memo.data === data) {
-    ({ shown, tags, chunks, rmse, maxErr, runs } = memo);
-  } else {
-    const read = readCells(data, w, h, o);
-    shown = read.shown; rmse = read.rmse; maxErr = read.maxErr; runs = read.runs;
-    ({ chunks, tags } = encode(read.cells, read.palette, read.rowEnd, w, h, o.limit, o.short, o.glyph));
-    if (memo) Object.assign(memo, { key, data, shown, tags, chunks, rmse, maxErr, runs });
+/* Linear light to an sRGB byte. */
+const LIN_BYTE = new Uint8Array(4097);
+for (let i = 0; i <= 4096; i++) {
+  const c = i / 4096;
+  const v = c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055;
+  LIN_BYTE[i] = Math.max(0, Math.min(255, Math.round(v * 255)));
+}
+function oklabToRgb(L, A, B, short, o) {
+  const l = (L + 0.3963377774 * A + 0.2158037573 * B) ** 3;
+  const m = (L - 0.1055613458 * A - 0.0638541728 * B) ** 3;
+  const s = (L - 0.0894841775 * A - 1.2914855480 * B) ** 3;
+  const back = c => LIN_BYTE[c <= 0 ? 0 : c >= 1 ? 4096 : (c * 4096 + 0.5) | 0];
+  o[0] = back(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s);
+  o[1] = back(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s);
+  o[2] = back(-0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s);
+  if (short) return snap4Lab(L, A, B, o[0], o[1], o[2], o);
+  return o;
+}
+
+/* The 12-bit color closest to L, A, B, out of those next to r, g, b. This is
+   better than rounding each channel, which ignores how they add up. */
+function snap4Lab(L, A, B, r, g, b, o) {
+  if (!LAB4) build4();
+  const cr = Math.round(r / 17), cg = Math.round(g / 17), cb = Math.round(b / 17);
+  let br = cr, bg = cg, bb = cb, best = Infinity;
+  for (let dr = -1; dr <= 1; dr++) {
+    const R = cr + dr; if (R < 0 || R > 15) continue;
+    for (let dg = -1; dg <= 1; dg++) {
+      const G = cg + dg; if (G < 0 || G > 15) continue;
+      for (let db = -1; db <= 1; db++) {
+        const B2 = cb + db; if (B2 < 0 || B2 > 15) continue;
+        const k = ((R * 16 + G) * 16 + B2) * 3;
+        const x = LAB4[k] - L, y = LAB4[k + 1] - A, z = LAB4[k + 2] - B;
+        const e = x * x + y * y + z * z;      // squared, which sorts the same
+        if (e < best) { best = e; br = R; bg = G; bb = B2; }
+      }
+    }
   }
-  const { anchors, outside, markers, fillers, cols, rows } = planAnchors(chunks, {
-    w, h, px,
-    baseX: o.baseX,
-    baseZ: o.baseZ,
-    baseY: o.baseY * scale,   // the calibration nudge scales with the text
-    planeY: 0,
-  });
-  const built = buildSave(anchors, Object.assign({ scale, markers, fillers }, o));
-  return { chunks, anchors, outside, markers, cols, rows, shown, tags, rmse, maxErr, runs,
-           px, scale, save: built.save, write: built.write };
+  o[0] = br * 17; o[1] = bg * 17; o[2] = bb * 17;
+  return o;
+}
+
+/* OKLab of all 4096 12-bit colors, built when first needed. */
+let LAB4 = null;
+function build4() {
+  LAB4 = new Float64Array(4096 * 3);
+  const t = [0, 0, 0];
+  for (let r = 0; r < 16; r++) for (let g = 0; g < 16; g++) for (let b = 0; b < 16; b++) {
+    oklab(r * 17, g * 17, b * 17, t);
+    const k = ((r * 16 + g) * 16 + b) * 3;
+    LAB4[k] = t[0]; LAB4[k + 1] = t[1]; LAB4[k + 2] = t[2];
+  }
+}
+
+function hex6(r, g, b) {
+  return ((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1);
+}
+/* Only for colors that are already 12-bit. Anything else is a bug, so it throws. */
+function hex3(r, g, b) {
+  const q = v => {
+    const n = v / 17;
+    if (n !== (n | 0)) throw new Error("hex3 needs a 12-bit color, got " + v);
+    return n.toString(16);
+  };
+  return q(r) + q(g) + q(b);
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { convert, encode, readCells, planAnchors, buildSave, makePrefab, pixelKey, EM, BAR, BLOCK, BIG_PIXEL, BR, RIGHT_X };
+  module.exports = { convert, encode, readCells, placeBricks, buildSave, makePrefab, pixelKey, EM, BAR, BLOCK, PIXEL, BIG_PIXEL, BR };
 }
 // ===== CORE END =====
 
-/* ---------------------------------------------------------------- interface */
+/* ---------------- page */
 const $ = id => document.getElementById(id);
 const state = {
   bitmap: null, name: "image", data: null, w: 0, h: 0,
   result: null, zoom: 1, showOriginal: false,
-  factor: 1,       // the downsample asked for, which rounding may not grant exactly
-  perPixel: 3e-3,  // ms per pixel, replaced by the first real measurement
+  factor: 1,       // the downsample factor asked for
+  perPixel: 3e-3,  // ms per pixel, updated after each slow run
   runToken: 0,
-  raster: null,    // {key, data} so a component tweak does not re-rasterise
-  memo: {},        // convert's cache of the pixel stage
-  pps: 5,          // pixels per stud, the only thing that sets resolution
-  resW: 0, resH: 0 // the resolution those settings currently ask for
+  raster: null,    // { key, data } of the last rasterise
+  memo: {},        // for convert
+  pps: 5,          // pixels per stud asked for
+  resW: 0, resH: 0 // resolution asked for; fitted() applies the limit
 };
 
-/* Width and height in studs resize the drawn text and leave the resolution
-   alone, so they move pixels-per-stud instead. Only pixels-per-stud (and the
-   reset next to it) resample the image.
 
-   Half-typed values are ignored rather than folded into the state. An empty
-   field used to read as one stud, which asked for a pixels-per-stud of the
-   whole image width, hit the cap, and then wrote the capped figure back into
-   the resolution, so the size typed next was measured against a resolution
-   that had already moved. */
-const LINE_HEIGHT = 11.983871;   // see the core for where this comes from
-function studsIn(id) {
-  const v = parseFloat($(id).value);
-  return Number.isFinite(v) && v > 0 ? v : null;
-}
-/* No ceiling here: width and height are authoritative, so a small picture cut
-   from a large image needs whatever density that works out to. */
-/* The game clamps text to between 0.1 and 200cm, so the density has a hard
-   ceiling. `state` holds what was asked for, and this is what it comes to: past
-   the ceiling the picture is resampled just enough, and since the request is
-   kept, making the picture bigger brings the resolution back by itself.
+/* ---------------- loading an image */
 
-   Smooth resampling takes any ratio well, so it stops right at the limit. Hard
-   pixels only survive a whole factor. */
-const MIN_TEXT_CM = 0.1;
-const MIN_PPS = 0.03;     // a pixel 33 studs across, just under 200cm text
-function maxPps() {      // a pixel is 10 / pps cm, and lineHeight is for one of 2cm
-  const most = 5 * (+$("lineHeight").value || LINE_HEIGHT) / MIN_TEXT_CM;
-  return most < 1 ? most : Math.floor(most + 1e-9);
-}
-function fitted() {
-  const { resW, resH, pps, bitmap } = state, most = maxPps();
-  if (!bitmap || pps <= most * (1 + 1e-9)) return { w: resW, h: resH, pps, capped: false };
-  const studsW = resW / pps, studsH = resH / pps;
-  if ($("smooth").checked)
-    return { w: Math.max(1, Math.round(studsW * most)), h: Math.max(1, Math.round(studsH * most)), pps: most, capped: true };
-  let k = 1, w = bitmap.width;
-  while (w > 1 && w / studsW > most * (1 + 1e-9)) w = Math.max(1, Math.round(bitmap.width / ++k));
-  return { w, h: Math.max(1, Math.round(w * resH / resW)), pps: Math.min(most, w / studsW), capped: true };
-}
-function showPps() {
-  const fit = fitted();
-  $("pps").value = +fit.pps.toFixed(4);
-  $("ppsOut").textContent = fit.capped ? "at the game's limit" : "";
-}
-function setPps(v) {
-  state.pps = Math.max(MIN_PPS, v);
-  showPps();
-}
-function showStuds() {   // the fields always follow from resolution and density
-  $("wStuds").value = +(state.resW / state.pps).toFixed(2);
-  $("hStuds").value = +(state.resH / state.pps).toFixed(2);
-}
-
-const clamp = (v, lo, hi) => v < lo ? lo : v > hi ? hi : v;
-/* Untouched font settings follow the pixel size; edited ones are used as they
-   are, with the bar. */
-const FONT_FIELDS = ["font", "lineHeight", "widthScale", "lineOffset", "kerning", "baseX", "baseY"];
-function opts() {
-  const pps = fitted().pps;
-  const big = pps < 1 && FONT_FIELDS.every(id => $(id).value === $(id).defaultValue);
-  return Object.assign({
-    glyph: BAR,
-    pixelsPerStud: pps,
-    alphaThreshold: +$("alpha").value,
-    short: $("hex4").checked,
-    lambda: lambdaOf(+$("lam").value),
-    limit: Math.max(100, +$("limit").value || 32768),
-    baseX: +$("baseX").value || 0,
-    // a sticker is drawn on the plane of the bricks' back instead of their front
-    baseZ: (+$("baseZ").value || 0) - ($("sticker").checked ? 2 * MICRO_HALF : 0),
-    baseY: +$("baseY").value || 0,
-    lineHeight: +$("lineHeight").value || LINE_HEIGHT,
-    widthScale: +$("widthScale").value || 0.248,
-    lineOffset: +$("lineOffset").value || 0,
-    kerning: +$("kerning").value || 0,
-    material: +$("material").value,
-    materialSlider: Math.max(1, Math.min(10, +$("slider").value || 1)),
-    graffitiDepth: clamp(+$("gDepth").value || 1, 1, 200),
-    graffitiAngle: clamp(+$("gAngle").value || 0, 0, 180),
-    graffitiLayer: Math.round(clamp(+$("gLayer").value || 0, 0, 255)),
-    font: $("font").value.trim() || "IosevkaTerm",
-    visibleAnchors: $("showAnchors").checked,
-    name: state.name,
-  }, big ? BIG_PIXEL : null);
-}
-
-/* ---- loading */
 function loadFile(file) {
   if (!file || !file.type.startsWith("image/")) return;
   const named = (file.name || "").replace(/\.[^.]+$/, "") || "pasted";
@@ -1245,7 +1196,7 @@ function loadFile(file) {
     state.raster = null; state.memo = {};
     state.resW = bm.width; state.resH = bm.height;
     state.factor = 1;
-    setPps(5);                                        // five pixels to the stud
+    setPps(5);                                        // 1x, as pixels are 2cm
     showStuds();
     showFactor();
     state.zoom = 1;
@@ -1253,14 +1204,477 @@ function loadFile(file) {
   }).catch(() => setMessage("That file did not decode as an image.", "bad"));
 }
 
-$("drop").addEventListener("click", pick);
-$("drop").addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } });
 function pick() {
   const inp = document.createElement("input");
   inp.type = "file"; inp.accept = "image/*";
   inp.onchange = () => loadFile(inp.files[0]);
   inp.click();
 }
+
+function unload() {
+  state.bitmap = null; state.result = null;
+  state.data = null; state.raster = null; state.memo = {};
+  $("stage").classList.remove("on");
+  $("drop").style.display = "flex";
+  $("save").disabled = true;
+  setMessage("", "");
+  ["sRes", "sStuds", "sBricks", "sChars", "sTags"].forEach(id => $(id).textContent = "-");
+  clearError();
+}
+
+
+/* ---------------- converting it */
+
+let pending = null;
+function run() {
+  clearTimeout(pending);
+  pending = setTimeout(doRun, 120);
+}
+
+const BUSY_ABOVE_MS = 400;      // showing "working" for less would only flicker
+function doRun() {
+  if (!state.bitmap) return;
+  const o = opts();
+  const { w, h } = fitted();
+  state.w = w; state.h = h;
+  if (w * h > 6e6) {
+    // so the old result can't be saved
+    state.result = null; state.data = null; state.raster = null;
+    const cv = $("preview"); cv.width = 0; cv.height = 0;
+    setMessage("That is over six million pixels. Shrink it before converting.", "bad");
+    showStats();
+    return;
+  }
+
+  const data = rasterise(w, h);
+  state.data = data;
+
+  /* A slow run blocks the page, so show "working" first and give the browser a
+     frame to draw it. */
+  const heavy = state.memo.key !== pixelKey(w, h, o) &&
+                w * h * state.perPixel > BUSY_ABOVE_MS;
+  const token = ++state.runToken;
+  if (!heavy) return finish();
+  $("busy").hidden = false;
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (token === state.runToken) finish();       // unless a newer run started
+    $("busy").hidden = true;
+  }));
+
+  function finish() {
+    try {
+      const t0 = Date.now();
+      state.result = convert(data, w, h, o, state.memo);
+      const spent = Date.now() - t0;
+      if (spent > 40) state.perPixel = spent / (w * h);   // short ones are too noisy, or cached
+      const n = state.result.outside;
+      setMessage(n
+        ? n + " of " + state.result.chunks.length + " text bricks could not fit inside the picture and " +
+          "stick out past its edge. The image still shows correctly; only the invisible bricks are outside. " +
+          "Lower pixels per stud, or make the picture bigger, to give them room."
+        : "", "warn");
+    } catch (err) {
+      state.result = null;
+      setMessage(err.message, "bad");
+    }
+    paint();
+    showStats();
+    $("busy").hidden = true;
+  }
+}
+
+/* The image at this resolution. Cached, and convert also relies on getting the
+   same array back when nothing changed. */
+function rasterise(w, h) {
+  const smooth = $("smooth").checked;
+  const key = w + "/" + h + "/" + smooth;
+  if (state.raster && state.raster.key === key) return state.raster.data;
+  const c = document.createElement("canvas");
+  c.width = w; c.height = h;
+  const ctx = c.getContext("2d", { willReadFrequently: true });
+  ctx.imageSmoothingEnabled = smooth;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(state.bitmap, 0, 0, w, h);
+  const data = ctx.getImageData(0, 0, w, h).data;
+  state.raster = { key, data };
+  return data;
+}
+
+function opts() {
+  const pps = fitted().pps;
+  return Object.assign({
+    pixelsPerStud: pps,
+    alphaThreshold: +$("alpha").value,
+    short: $("hex4").checked,
+    beta: beta(),
+    flat: Math.min(4, Math.max(0, parseFloat($("flat").value) || 0)),
+    limit: Math.max(100, +$("limit").value || 32768),
+    // a sticker is drawn at the back of the bricks
+    baseZ: (+$("baseZ").value || 0) - ($("sticker").checked ? 2 * MICRO_HALF : 0),
+    material: +$("material").value,
+    materialSlider: Math.max(1, Math.min(10, +$("slider").value || 1)),
+    graffitiDepth: clamp(+$("gDepth").value || 1, 1, 200),
+    graffitiAngle: clamp(+$("gAngle").value || 0, 0, 180),
+    graffitiLayer: Math.round(clamp(+$("gLayer").value || 0, 0, 255)),
+    showBricks: $("showBricks").checked,
+    name: state.name,
+  }, pps < 1 ? BIG_PIXEL : PIXEL);
+}
+
+
+/* ---------------- showing the result */
+
+function paint() {
+  if (!state.data) return;      // the image is too large
+  const cv = $("preview"), w = state.w, h = state.h;
+  const z = state.zoom;
+  cv.width = w * z; cv.height = h * z;
+  const ctx = cv.getContext("2d");
+  ctx.imageSmoothingEnabled = false;
+
+  /* While the button or S is held. */
+  if (state.showOriginal && state.bitmap) {
+    ctx.imageSmoothingEnabled = true;
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    ctx.drawImage(state.bitmap, 0, 0, cv.width, cv.height);
+    return;
+  }
+
+  const src = document.createElement("canvas");
+  src.width = w; src.height = h;
+  const sctx = src.getContext("2d");
+  const img = sctx.createImageData(w, h);
+  // the exact colors that get saved
+  if (state.result) img.data.set(state.result.shown);
+  else {
+    const thr = +$("alpha").value;
+    for (let i = 0; i < w * h; i++) {
+      const j = i * 4;
+      if (state.data[j + 3] < thr) continue;
+      img.data[j] = state.data[j]; img.data[j + 1] = state.data[j + 1];
+      img.data[j + 2] = state.data[j + 2]; img.data[j + 3] = 255;
+    }
+  }
+  sctx.putImageData(img, 0, 0);
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  ctx.drawImage(src, 0, 0, cv.width, cv.height);
+}
+
+function showStats() {
+  const r = state.result, o = opts();
+  $("sRes").textContent = state.w + " x " + state.h + " px";
+  $("sStuds").textContent = fmt(state.w / o.pixelsPerStud) + " x " + fmt(state.h / o.pixelsPerStud) + " studs";
+  if (!r) { ["sBricks", "sChars", "sTags"].forEach(id => $(id).textContent = "-"); clearError();
+    $("save").disabled = true; return; }
+  const total = r.chunks.reduce((a, c) => a + c.len, 0);
+  $("sBricks").textContent = r.chunks.length.toLocaleString();
+  $("sChars").textContent = total.toLocaleString();
+  $("sTags").textContent = r.tags.toLocaleString();
+  $("sAvg").textContent = r.rmse.toFixed(2);
+  $("sAvg").className = r.rmse >= ERR_BAD ? "err-bad" : r.rmse >= ERR_WARN ? "err-warn" : "";
+  $("sMax").textContent = " / " + r.maxErr.toFixed(2);
+  $("save").disabled = false;
+}
+
+/* Limits for the average color error, chosen by eye: streaks start to show
+   around the first, and are obvious by the second. */
+const ERR_WARN = 0.6, ERR_BAD = 1.5;
+function clearError() {
+  $("sAvg").textContent = "-";
+  $("sAvg").className = $("sMax").textContent = "";
+}
+
+function fmt(v) { return (Math.round(v * 100) / 100).toString(); }
+
+function setMessage(text, kind) {
+  if (!text && !writer()) {      // always warn when saving can't work
+    text = "brs-js did not load from the CDN, so saving will not work. Reload with a connection.";
+    kind = "bad";
+  }
+  const box = $("msg");
+  box.innerHTML = "";
+  if (!text) return;
+  box.innerHTML = '<div class="note ' + kind + '"></div>';
+  box.firstChild.textContent = text;
+}
+
+
+/* ---------------- saving it */
+
+function save() {
+  const write = writer();
+  if (!write) { setMessage("brs-js did not load. Check the network tab, then reload.", "bad"); return; }
+  const r = state.result;
+  if (!r) return;
+  try {
+    const bytes = write(r.save, r.write);
+    const url = URL.createObjectURL(new Blob([bytes], { type: "application/octet-stream" }));
+    const a = document.createElement("a");
+    a.href = url; a.download = state.name + ".brz";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch (err) {
+    setMessage("Writing the save failed: " + err.message, "bad");
+  }
+}
+
+function writer() {
+  const B = window.BRS || {};
+  return (B.brdb && B.brdb.writeBrzLegacy) || B.writeBrzLegacy || null;
+}
+
+
+/* ---------------- size and resolution */
+
+function applyWidth() {
+  const w = studsIn("wStuds");
+  if (w === null || !state.bitmap) return;          // still typing
+  setPps(state.resW / w);                            // same pixels at another size
+  if (locked()) $("hStuds").value = +(state.resH / state.pps).toFixed(2);
+  showFactor();
+  run();
+}
+
+function applyHeight() {
+  const h = studsIn("hStuds");
+  if (h === null || !state.bitmap) return;
+  if (locked()) {
+    setPps(state.resH / h);
+    $("wStuds").value = +(state.resW / state.pps).toFixed(2);
+  } else {
+    state.resH = Math.max(1, Math.round(h * state.pps));   // stretch vertically
+  }
+  showFactor();
+  run();
+}
+
+function applyPps() {
+  const v = parseFloat($("pps").value);
+  if (!Number.isFinite(v) || v <= 0) return;
+  // use the last size if a field is being edited
+  const w = studsIn("wStuds") ?? state.resW / state.pps;
+  const h = studsIn("hStuds") ?? state.resH / state.pps;
+  const ceiling = state.bitmap ? state.bitmap.width / w : Infinity;   // no upscaling
+  state.pps = Math.min(Math.max(v, 1), ceiling);
+  state.resW = Math.max(1, Math.round(w * state.pps));
+  state.resH = Math.max(1, Math.round(h * state.pps));
+  state.factor = effectiveFactor();
+  $("ppsOut").textContent = fitted().capped ? "at the game's limit" : "";
+  showFactor();
+  run();
+}
+
+function applyFactor() {
+  const k = parseFloat($("down").value);
+  if (!Number.isFinite(k) || k <= 0 || !state.bitmap) return;
+  const w = studsIn("wStuds") ?? state.resW / state.pps;
+  /* With the aspect locked, use the image's own ratio. The current resolution is
+     already rounded, which would add up. */
+  const stretch = locked() ? state.bitmap.height / state.bitmap.width
+                           : state.resH / state.resW;
+  state.factor = Math.max(1, k);
+  state.resW = Math.max(1, Math.round(state.bitmap.width / state.factor));
+  state.resH = Math.max(1, Math.round(state.resW * stretch));
+  setPps(state.resW / w);
+  run();
+}
+
+function resetFactor() {
+  if (!state.bitmap) return;
+  $("down").value = 1;
+  applyFactor();
+  showFactor();        // at the size limit it stays above 1
+}
+
+/* The resolution to use: what was asked for, or less if the text would be
+   smaller than the game allows. `state` keeps what was asked for, so making the
+   picture larger brings the resolution back.
+
+   Smooth resampling goes right to the limit. Without it, only whole factors
+   look right. */
+const MIN_TEXT_CM = 0.1;
+const MIN_PPS = 0.03;     // a pixel 33 studs across, just under 200cm text
+// a pixel is 10 / pps cm, and lineHeight is for 2cm
+const MAX_PPS = Math.floor(5 * PIXEL.lineHeight / MIN_TEXT_CM);
+function fitted() {
+  const { resW, resH, pps, bitmap } = state, most = MAX_PPS;
+  if (!bitmap || pps <= most * (1 + 1e-9)) return { w: resW, h: resH, pps, capped: false };
+  const studsW = resW / pps, studsH = resH / pps;
+  if ($("smooth").checked)
+    return { w: Math.max(1, Math.round(studsW * most)), h: Math.max(1, Math.round(studsH * most)), pps: most, capped: true };
+  let k = 1, w = bitmap.width;
+  while (w > 1 && w / studsW > most * (1 + 1e-9)) w = Math.max(1, Math.round(bitmap.width / ++k));
+  return { w, h: Math.max(1, Math.round(w * resH / resW)), pps: Math.min(most, w / studsW), capped: true };
+}
+
+/* The number in a width or height field, or null while it is empty or half typed. */
+function studsIn(id) {
+  const v = parseFloat($(id).value);
+  return Number.isFinite(v) && v > 0 ? v : null;
+}
+
+function showStuds() {
+  $("wStuds").value = +(state.resW / state.pps).toFixed(2);
+  $("hStuds").value = +(state.resH / state.pps).toFixed(2);
+}
+
+function setPps(v) {
+  state.pps = Math.max(MIN_PPS, v);
+  showPps();
+}
+
+function showPps() {
+  const fit = fitted();
+  $("pps").value = +fit.pps.toFixed(4);
+  $("ppsOut").textContent = fit.capped ? "at the game's limit" : "";
+}
+
+/* "Pixels per stud" and "Downsample factor" set the same thing, so editing one
+   updates the other. A field is not rewritten while it is being typed in.
+
+   Width and height only change the size, so they move pixels per stud but never
+   the factor.
+
+   state.factor keeps the number that was typed. Working it out from the
+   resolution would turn a 2 into 1.983 for an image 117 pixels wide. */
+const effectiveFactor = () => state.bitmap ? state.bitmap.width / state.resW : 1;
+function showFactor() {
+  const fit = fitted(), real = state.bitmap ? state.bitmap.width / fit.w : 1;
+  // at the size limit, show the factor that is used
+  const asked = !fit.capped ? state.factor : $("smooth").checked ? real : Math.round(real);
+  $("down").value = +asked.toFixed(3);
+  $("downOut").textContent = Math.abs(real - asked) < 5e-4
+    ? ""
+    : (+real.toFixed(3)) + " after rounding";
+}
+
+const locked = () => $("lockAspect").checked;
+
+
+/* ---------------- other settings */
+
+/* Quality 0 to 100 is beta 10000 to 0.1, on a log scale. */
+const betaOf = q => Math.pow(10, (100 - q) / 20 - 1);
+const qualityOf = b => Math.min(100, Math.max(0, Math.round(100 - 20 * (Math.log10(b) + 1))));
+function beta() {
+  const b = parseFloat($("beta").value);
+  return b >= 0 ? b : betaOf(+$("quality").value);
+}
+
+const showQuality = () => {
+  $("beta").value = +betaOf(+$("quality").value).toPrecision(3);
+  showQualityLabel(); run();
+};
+
+function applyBeta() {
+  $("quality").value = qualityOf(beta());
+  showQualityLabel(); run();
+}
+
+function showQualityLabel() {
+  $("qualityOut").textContent = +$("quality").value >= 100 ? "best" : $("quality").value;
+}
+
+const showAlpha = () => { $("alphaOut").textContent = $("alpha").value; run(); };
+
+const showSlider = () => { showMaterial(); run(); };
+
+/* These ignore the intensity. */
+const FLAT_MATERIALS = [0, 1, 2];   // unlit, graffiti, plastic
+const GRAFFITI = 1;
+function showMaterial() {
+  const m = +$("material").value;
+  const flat = FLAT_MATERIALS.indexOf(m) >= 0;
+  $("slider").disabled = flat;
+  $("rowSlider").style.opacity = flat ? 0.4 : 1;
+  $("sliderOut").textContent = $("slider").value;
+  for (const el of document.querySelectorAll(".row.graffiti")) {
+    el.style.display = m === GRAFFITI ? "" : "none";
+  }
+}
+
+
+/* ---------------- controls */
+
+/* Shows the original while the button or S is held. */
+function holdForOriginal(btn) {
+  const hold = on => { if (state.showOriginal === on) return; state.showOriginal = on; paint(); };
+  /* Without focus the button gets no key events, and space scrolls the page. */
+  btn.addEventListener("pointerdown", () => { btn.focus(); hold(true); });
+  btn.addEventListener("keydown", e => {
+    // or space scrolls the page and enter clicks
+    if (e.key === " " || e.key === "Enter") { e.preventDefault(); hold(true); }
+  });
+  ["pointerup", "pointercancel", "pointerleave", "keyup", "blur"]
+    .forEach(ev => btn.addEventListener(ev, () => hold(false)));
+
+  /* S works anywhere except in text fields. */
+  const TEXT_ENTRY = /^(text|number|search|email|url|tel|password)$/;
+  const typing = el => {
+    if (!el) return false;
+    if (el.isContentEditable) return true;
+    const tag = (el.tagName || "").toLowerCase();
+    if (tag === "textarea" || tag === "select") return true;
+    return tag === "input" && TEXT_ENTRY.test((el.type || "text").toLowerCase());
+  };
+  const isS = e => (e.key === "s" || e.key === "S") && !e.ctrlKey && !e.metaKey && !e.altKey;
+  document.addEventListener("keydown", e => {
+    if (!isS(e) || typing(e.target)) return;
+    e.preventDefault();
+    hold(true);
+  });
+  document.addEventListener("keyup", e => { if (isS(e)) hold(false); });
+  // released outside the button, or the window lost focus
+  window.addEventListener("pointerup", () => state.showOriginal && hold(false));
+  window.addEventListener("blur", () => state.showOriginal && hold(false));
+}
+
+function zoomBy(k) {
+  state.zoom = Math.min(16, Math.max(0.25, state.zoom * k));
+  $("zoomLabel").textContent = state.zoom + "x";
+  paint();
+}
+
+/* Lets the wheel change a number field or slider by `grain`: ten times that with
+   shift, or `fine` with ctrl, which also works with the arrow keys. Values snap
+   to multiples of the step. `after` runs on every change. */
+function wheelable(id, after, grain, fine) {
+  const el = $(id);
+  const g = grain || +el.step || 1;
+  // a missing min or max is "", which has to mean no limit rather than 0
+  const bound = (raw, fallback) => {
+    const v = parseFloat(raw);
+    return Number.isFinite(v) ? v : fallback;
+  };
+  const move = (up, e) => {
+    const min = bound(el.min, -Infinity), max = bound(el.max, Infinity);
+    const v = bound(el.value, min === -Infinity ? 0 : min);
+    const step = fine && (e.ctrlKey || e.metaKey) ? fine : g;
+    const n = e.shiftKey ? 10 : 1;
+    const at = v / step;
+    const raw = up ? (Math.floor(at + 1e-9) + n) * step : (Math.ceil(at - 1e-9) - n) * step;
+    const next = +Math.min(max, Math.max(min, raw)).toFixed(6);
+    if (next === v) return;
+    el.value = next;
+    after();
+  };
+  el.addEventListener("wheel", e => { e.preventDefault(); move(e.deltaY < 0, e); }, { passive: false });
+  el.addEventListener("keydown", e => {
+    // the browser handles arrows without ctrl
+    if (!fine || !(e.ctrlKey || e.metaKey)) return;
+    if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+    e.preventDefault();
+    move(e.key === "ArrowUp", e);
+  });
+}
+
+const clamp = (v, lo, hi) => v < lo ? lo : v > hi ? hi : v;
+
+
+/* ---------------- wiring */
+
+$("drop").addEventListener("click", pick);
+$("drop").addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } });
 ["dragenter", "dragover"].forEach(ev => document.addEventListener(ev, e => {
   e.preventDefault(); $("drop").classList.add("hot");
 }));
@@ -1268,9 +1682,7 @@ function pick() {
   if (ev === "dragleave" && e.relatedTarget) return;
   $("drop").classList.remove("hot");
 }));
-/* Anything pasted with an image on the clipboard loads it, wherever the focus
-   happens to be: pasting a picture into a number field does nothing useful
-   anyway, and only clipboards that actually carry one are intercepted. */
+/* Pasting an image works wherever the focus is. */
 document.addEventListener("paste", e => {
   const items = e.clipboardData && e.clipboardData.items;
   if (!items) return;
@@ -1288,412 +1700,54 @@ document.addEventListener("drop", e => {
   const f = e.dataTransfer.files && e.dataTransfer.files[0];
   if (f) loadFile(f);
 });
-$("clear").addEventListener("click", () => {
-  state.bitmap = null; state.result = null;
-  state.data = null; state.raster = null; state.memo = {};
-  $("stage").classList.remove("on");
-  $("drop").style.display = "flex";
-  $("save").disabled = true;
-  setMessage("", "");
-  ["sRes", "sStuds", "sBricks", "sChars", "sTags"].forEach(id => $(id).textContent = "-");
-  clearError();
-});
+$("clear").addEventListener("click", unload);
+$("save").addEventListener("click", save);
 
-/* ---- pipeline */
-const BUSY_ABOVE_MS = 400;      // below this the marker would only flicker
-let pending = null;
-function run() {
-  clearTimeout(pending);
-  pending = setTimeout(doRun, 120);
-}
+holdForOriginal($("orig"));
+$("zoomIn").addEventListener("click", () => zoomBy(2));
+$("zoomOut").addEventListener("click", () => zoomBy(0.5));
 
-function doRun() {
-  if (!state.bitmap) return;
-  const o = opts();
-  const { w, h } = fitted();
-  state.w = w; state.h = h;
-  if (w * h > 6e6) {
-    // drop the old result rather than leaving it on screen and saveable
-    state.result = null; state.data = null; state.raster = null;
-    const cv = $("preview"); cv.width = 0; cv.height = 0;
-    setMessage("That is over six million pixels. Shrink it before converting.", "bad");
-    stats();
-    return;
-  }
-
-  /* Rasterising is only worth redoing when the size or the filter changed, and
-     handing convert the same array is also what lets it reuse the pixel
-     stage when only a component setting moved. */
-  const rkey = w + "/" + h + "/" + ($("smooth").checked ? 1 : 0);
-  let data;
-  if (state.raster && state.raster.key === rkey) data = state.raster.data;
-  else {
-    const c = document.createElement("canvas");
-    c.width = w; c.height = h;
-    const ctx = c.getContext("2d", { willReadFrequently: true });
-    ctx.imageSmoothingEnabled = $("smooth").checked;
-    ctx.imageSmoothingQuality = "high";
-    ctx.clearRect(0, 0, w, h);
-    ctx.drawImage(state.bitmap, 0, 0, w, h);
-    data = ctx.getImageData(0, 0, w, h).data;
-    state.raster = { key: rkey, data };
-  }
-  state.data = data;
-
-  /* A slow run blocks everything, so put a marker up first and let the browser
-     paint one frame before starting. The estimate is last run's cost per pixel,
-     which adapts to the machine, and a run the memo will answer costs nothing.
-     No progress bar: the work is one call and slicing it would be a rewrite. */
-  const heavy = state.memo.key !== pixelKey(w, h, o) &&
-                w * h * state.perPixel > BUSY_ABOVE_MS;
-  const token = ++state.runToken;
-  if (!heavy) return finish();
-  $("busy").hidden = false;
-  requestAnimationFrame(() => requestAnimationFrame(() => {
-    if (token === state.runToken) finish();       // a newer run has taken over
-    $("busy").hidden = true;
-  }));
-
-  function finish() {
-    try {
-      const t0 = Date.now();
-      state.result = convert(data, w, h, o, state.memo);
-      const spent = Date.now() - t0;
-      if (spent > 40) state.perPixel = spent / (w * h);   // only a real run tells us much
-      const n = state.result.outside;
-      setMessage(n
-        ? n + " of " + state.result.anchors.length + " anchors could not fit inside the picture and " +
-          "stick out past its edge. The image still shows correctly; only the invisible bricks are outside. " +
-          "Lower pixels per stud, or make the picture bigger, to give them room."
-        : "", "warn");
-    } catch (err) {
-      state.result = null;
-      setMessage(err.message, "bad");
-    }
-    paint();
-    stats();
-    $("busy").hidden = true;
-  }
-}
-
-/* Average color error, in OKLab times 100. Around 2 is the smallest difference
-   people notice, but an average hides pixels well past it, so warn earlier. */
-const ERR_WARN = 1, ERR_BAD = 3;
-function clearError() {
-  $("sAvg").textContent = "-";
-  $("sAvg").className = $("sMax").textContent = "";
-}
-
-function stats() {
-  const r = state.result, o = opts();
-  $("sRes").textContent = state.w + " x " + state.h + " px";
-  $("sStuds").textContent = fmt(state.w / o.pixelsPerStud) + " x " + fmt(state.h / o.pixelsPerStud) + " studs";
-  if (!r) { ["sBricks", "sChars", "sTags"].forEach(id => $(id).textContent = "-"); clearError();
-    $("save").disabled = true; return; }
-  const total = r.chunks.reduce((a, c) => a + c.len, 0);
-  $("sBricks").textContent = r.chunks.length.toLocaleString();
-  $("sChars").textContent = total.toLocaleString();
-  $("sTags").textContent = r.tags.toLocaleString();
-  $("sAvg").textContent = r.rmse.toFixed(2);
-  $("sAvg").className = r.rmse >= ERR_BAD ? "err-bad" : r.rmse >= ERR_WARN ? "err-warn" : "";
-  $("sMax").textContent = " / " + r.maxErr.toFixed(2);
-  $("save").disabled = false;
-}
-function fmt(v) { return (Math.round(v * 100) / 100).toString(); }
-
-function setMessage(text, kind) { note("msg", text, kind); }
-function note(id, text, kind) {
-  const box = $(id);
-  if (!text) { box.innerHTML = ""; return; }
-  box.innerHTML = '<div class="note ' + (kind || "") + '"></div>';
-  box.firstChild.textContent = text;
-}
-
-/* ---- preview */
-function paint() {
-  if (!state.data) return;      // nothing rasterised, e.g. the size was refused
-  const cv = $("preview"), w = state.w, h = state.h;
-  const z = state.zoom;
-  cv.width = w * z; cv.height = h * z;
-  const ctx = cv.getContext("2d");
-  ctx.imageSmoothingEnabled = false;
-
-  /* Held down, the source goes up at the same size for comparison. */
-  if (state.showOriginal && state.bitmap) {
-    ctx.imageSmoothingEnabled = true;
-    ctx.clearRect(0, 0, cv.width, cv.height);
-    ctx.drawImage(state.bitmap, 0, 0, cv.width, cv.height);
-    return;
-  }
-
-  const src = document.createElement("canvas");
-  src.width = w; src.height = h;
-  const sctx = src.getContext("2d");
-  const img = sctx.createImageData(w, h);
-  // exactly the colors the components will paint, merges and all
-  if (state.result) img.data.set(state.result.shown);
-  else {
-    const thr = +$("alpha").value;
-    for (let i = 0; i < w * h; i++) {
-      const j = i * 4;
-      if (state.data[j + 3] < thr) continue;
-      img.data[j] = state.data[j]; img.data[j + 1] = state.data[j + 1];
-      img.data[j + 2] = state.data[j + 2]; img.data[j + 3] = 255;
-    }
-  }
-  sctx.putImageData(img, 0, 0);
-  ctx.clearRect(0, 0, cv.width, cv.height);
-  ctx.drawImage(src, 0, 0, cv.width, cv.height);
-}
-
-/* A hold, not a toggle: it shows the source only while it is held. */
-{
-  const btn = $("orig");
-  const hold = on => { if (state.showOriginal === on) return; state.showOriginal = on; paint(); };
-  /* Focus it explicitly rather than swallowing the pointerdown: preventing
-     that default is what stops a button taking focus, and without focus its
-     key handlers never run and space just scrolls the page. */
-  btn.addEventListener("pointerdown", () => { btn.focus(); hold(true); });
-  btn.addEventListener("keydown", e => {
-    // stops space scrolling the page and enter synthesising a click
-    if (e.key === " " || e.key === "Enter") { e.preventDefault(); hold(true); }
-  });
-  ["pointerup", "pointercancel", "pointerleave", "keyup", "blur"]
-    .forEach(ev => btn.addEventListener(ev, () => hold(false)));
-
-  /* S anywhere on the page does the same, so the source can be flicked in and
-     out while a slider is being dragged. Sliders and checkboxes keep working
-     as the key's target; only somewhere text is being entered swallows it. */
-  const TEXT_ENTRY = /^(text|number|search|email|url|tel|password)$/;
-  const typing = el => {
-    if (!el) return false;
-    if (el.isContentEditable) return true;
-    const tag = (el.tagName || "").toLowerCase();
-    if (tag === "textarea" || tag === "select") return true;
-    return tag === "input" && TEXT_ENTRY.test((el.type || "text").toLowerCase());
-  };
-  const isS = e => (e.key === "s" || e.key === "S") && !e.ctrlKey && !e.metaKey && !e.altKey;
-  document.addEventListener("keydown", e => {
-    if (!isS(e) || typing(e.target)) return;
-    e.preventDefault();
-    hold(true);
-  });
-  document.addEventListener("keyup", e => { if (isS(e)) hold(false); });
-  // released off the button, or the window lost focus mid-hold
-  window.addEventListener("pointerup", () => state.showOriginal && hold(false));
-  window.addEventListener("blur", () => state.showOriginal && hold(false));
-}
-
-$("zoomIn").addEventListener("click", () => { state.zoom = Math.min(16, state.zoom * 2); $("zoomLabel").textContent = state.zoom + "x"; paint(); });
-$("zoomOut").addEventListener("click", () => { state.zoom = Math.max(0.25, state.zoom / 2); $("zoomLabel").textContent = state.zoom + "x"; paint(); });
-
-/* ---- aspect lock */
-const locked = () => $("lockAspect").checked;
-
-$("wStuds").addEventListener("input", () => {
-  const w = studsIn("wStuds");
-  if (w === null || !state.bitmap) return;          // still typing
-  setPps(state.resW / w);                            // same pixels, drawn bigger or smaller
-  if (locked()) $("hStuds").value = +(state.resH / state.pps).toFixed(2);
-  showFactor();
-  run();
-});
-$("hStuds").addEventListener("input", () => {
-  const h = studsIn("hStuds");
-  if (h === null || !state.bitmap) return;
-  if (locked()) {
-    setPps(state.resH / h);
-    $("wStuds").value = +(state.resW / state.pps).toFixed(2);
-  } else {
-    state.resH = Math.max(1, Math.round(h * state.pps));   // stretch vertically
-  }
-  showFactor();
-  run();
-});
-// on blur or enter the fields snap back to what the state actually holds,
-// which is where a capped pixels-per-stud becomes visible
+$("wStuds").addEventListener("input", applyWidth);
+$("hStuds").addEventListener("input", applyHeight);
+// when done typing, show the values that are really used
 ["wStuds", "hStuds"].forEach(id => $(id).addEventListener("change", () => {
   if (state.bitmap) { showStuds(); run(); }
 }));
 $("lockAspect").addEventListener("change", () => { if (state.bitmap) { showStuds(); run(); } });
 
-/* The two resampling fields are one number seen twice. The factor counts
-   source pixels per output pixel across the width; the density says the same
-   thing in studs. Editing either recomputes the resolution and refreshes the
-   other, and neither is ever rewritten while it has focus, or erasing a digit
-   from "1.2" would drop the point too and cut the edit short.
-
-   Upscaling is pointless here, since drawing the same pixels larger is free,
-   so neither field goes past the source resolution. Width and height are
-   untouched by both: they hold the pixel count fixed, which is why they never
-   move the factor. */
-/* The factor asked for is kept as asked for. Reading it back off the pixel
-   count would rewrite it to whatever the rounding produced, so on a 117 wide
-   image a typed 2 resamples to 59 and comes back as 1.983, and an integer
-   factor becomes untypable. The hint carries the effective one when the
-   source does not divide evenly. */
-const effectiveFactor = () => state.bitmap ? state.bitmap.width / state.resW : 1;
-function showFactor() {
-  const fit = fitted(), real = state.bitmap ? state.bitmap.width / fit.w : 1;
-  // held at the limit the factor is whatever that took, whole for hard pixels
-  const asked = !fit.capped ? state.factor : $("smooth").checked ? real : Math.round(real);
-  $("down").value = +asked.toFixed(3);
-  $("downOut").textContent = Math.abs(real - asked) < 5e-4
-    ? ""
-    : (+real.toFixed(3)) + " after rounding";
-}
-
-function applyPps() {
-  const v = parseFloat($("pps").value);
-  if (!Number.isFinite(v) || v <= 0) return;
-  // fall back to the size the state already holds if a field is mid-edit
-  const w = studsIn("wStuds") ?? state.resW / state.pps;
-  const h = studsIn("hStuds") ?? state.resH / state.pps;
-  const ceiling = state.bitmap ? state.bitmap.width / w : Infinity;   // factor 1
-  state.pps = Math.min(Math.max(v, 1), ceiling);
-  state.resW = Math.max(1, Math.round(w * state.pps));
-  state.resH = Math.max(1, Math.round(h * state.pps));
-  state.factor = effectiveFactor();      // the density chose it, so it is what it is
-  $("ppsOut").textContent = fitted().capped ? "at the game's limit" : "";
-  showFactor();
-  run();
-}
-function applyFactor() {
-  const k = parseFloat($("down").value);
-  if (!Number.isFinite(k) || k <= 0 || !state.bitmap) return;
-  const w = studsIn("wStuds") ?? state.resW / state.pps;
-  /* Take the ratio from the source while the aspect is locked: reading it
-     back off already-rounded pixel counts loses a row on the return trip. */
-  const stretch = locked() ? state.bitmap.height / state.bitmap.width
-                           : state.resH / state.resW;
-  state.factor = Math.max(1, k);
-  state.resW = Math.max(1, Math.round(state.bitmap.width / state.factor));
-  state.resH = Math.max(1, Math.round(state.resW * stretch));
-  setPps(state.resW / w);
-  run();
-}
 $("pps").addEventListener("input", applyPps);
 $("down").addEventListener("input", applyFactor);
-// on blur or enter each field catches up with whatever the state settled on
+// when done typing, show the values that are really used
 $("pps").addEventListener("change", showPps);
-// both of these move the limit, or what it takes to stay under it
-for (const id of ["smooth", "lineHeight"]) $(id).addEventListener("change", () => { showPps(); showFactor(); });
 $("down").addEventListener("change", showFactor);
-$("downReset").addEventListener("click", () => {
-  if (!state.bitmap) return;
-  $("down").value = 1;
-  applyFactor();
-  showFactor();        // at the limit it cannot be 1
-});
-/* The slider runs worst to best from left to right, so it is read backwards
-   from the penalty it drives. The penalty spans four decades and is
-   logarithmic; it is in squared dE per pixel per run, so at 100 a new tag is
-   worth opening if it saves a hundred pixels a dE of 1. */
-const lambdaOf = q => Math.pow(10, (100 - q) / 20 - 1);
-function showLamLabel() {
-  const l = lambdaOf(+$("lam").value);
-  $("lamOut").textContent = +$("lam").value >= 100 ? "best" : l < 1 ? l.toFixed(2) : Math.round(l);
-}
-/* Unlit, graffiti and plastic ignore the intensity, and the graffiti settings
-   only mean anything to the graffiti material. */
-const FLAT_MATERIALS = [0, 1, 2];   // unlit, graffiti, plastic
-const GRAFFITI = 1;
-function showMaterial() {
-  const m = +$("material").value;
-  const flat = FLAT_MATERIALS.indexOf(m) >= 0;
-  $("slider").disabled = flat;
-  $("rowSlider").style.opacity = flat ? 0.4 : 1;
-  $("sliderOut").textContent = $("slider").value;
-  for (const el of document.querySelectorAll(".row.graffiti")) {
-    el.style.display = m === GRAFFITI ? "" : "none";
-  }
-}
-const showAlpha = () => { $("alphaOut").textContent = $("alpha").value; run(); };
+$("downReset").addEventListener("click", resetFactor);
+wheelable("pps", applyPps, 1, 0.01);
+wheelable("down", applyFactor, 1, 0.01);
+// this decides how the size limit is applied
+$("smooth").addEventListener("change", () => { showPps(); showFactor(); });
+
 $("alpha").addEventListener("input", showAlpha);
-const showSlider = () => { showMaterial(); run(); };
+wheelable("alpha", showAlpha, 16);
+
+$("quality").addEventListener("input", showQuality);
+wheelable("quality", showQuality, 1);
+$("beta").addEventListener("input", applyBeta);
+$("flat").addEventListener("input", run);
+
 $("material").addEventListener("change", showSlider);
 $("slider").addEventListener("input", showSlider);
 wheelable("slider", showSlider, 1);
-showMaterial();
-const showLam = () => { showLamLabel(); run(); };
-$("lam").addEventListener("input", showLam);
-wheelable("lam", showLam, 1);
-showLamLabel();
 
-/* Wheel over a field nudges it by `grain`, holding shift for ten of those and
-   ctrl for `fine` where a field has one, which also gives it the ctrl-arrow
-   keys. Values land on the grid of whichever step is in play, except at the
-   very ends, which stay reachable. The wheel listener has to be non-passive,
-   both to keep the page from scrolling under it and to stop ctrl-wheel
-   zooming the page. */
-function wheelable(id, after, grain, fine) {
-  const el = $(id);
-  const g = grain || +el.step || 1;
-  // an absent min or max reads as "", and +"" is 0, which would clamp every
-  // step to zero; a missing bound has to mean no bound
-  const bound = (raw, fallback) => {
-    const v = parseFloat(raw);
-    return Number.isFinite(v) ? v : fallback;
-  };
-  const move = (up, e) => {
-    const min = bound(el.min, -Infinity), max = bound(el.max, Infinity);
-    const v = bound(el.value, min === -Infinity ? 0 : min);
-    const step = fine && (e.ctrlKey || e.metaKey) ? fine : g;
-    const n = e.shiftKey ? 10 : 1;
-    // step to the nth grid point in that direction, so an off-grid value
-    // lands on the grid rather than staying off it
-    const at = v / step;
-    const raw = up ? (Math.floor(at + 1e-9) + n) * step : (Math.ceil(at - 1e-9) - n) * step;
-    const next = +Math.min(max, Math.max(min, raw)).toFixed(6);
-    if (next === v) return;
-    el.value = next;
-    after();
-  };
-  el.addEventListener("wheel", e => { e.preventDefault(); move(e.deltaY < 0, e); }, { passive: false });
-  el.addEventListener("keydown", e => {
-    // the browser's own arrow stepping already covers the coarse case
-    if (!fine || !(e.ctrlKey || e.metaKey)) return;
-    if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
-    e.preventDefault();
-    move(e.key === "ArrowUp", e);
-  });
-}
-wheelable("alpha", showAlpha, 16);
-wheelable("pps", applyPps, 1, 0.01);
-wheelable("down", applyFactor, 1, 0.01);
-["smooth", "hex4", "limit", "baseX", "baseY", "lineHeight", "widthScale", "lineOffset", "kerning",
- "font", "sticker", "showAnchors", "gDepth", "gAngle", "gLayer", "baseZ"].forEach(id => {
+["smooth", "hex4", "limit", "sticker", "showBricks", "gDepth", "gAngle", "gLayer", "baseZ"].forEach(id => {
   $(id).addEventListener("input", run);
   $(id).addEventListener("change", run);
 });
 
-/* ---- writing the file */
-function writer() {
-  const B = window.BRS || {};
-  return (B.brdb && B.brdb.writeBrzLegacy) || B.writeBrzLegacy || null;
-}
-$("save").addEventListener("click", () => {
-  const write = writer();
-  if (!write) { setMessage("brs-js did not load. Check the network tab, then reload.", "bad"); return; }
-  const r = state.result;
-  if (!r) return;
-  try {
-    const bytes = write(r.save, r.write);
-    const url = URL.createObjectURL(new Blob([bytes], { type: "application/octet-stream" }));
-    const a = document.createElement("a");
-    a.href = url; a.download = state.name + ".brz";
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  } catch (err) {
-    setMessage("Writing the save failed: " + err.message, "bad");
-  }
-});
-
+showMaterial();
+showQualityLabel();
 $("ver").textContent = "v" + VERSION;
 
-window.addEventListener("load", () => {
-  if (!writer()) setMessage("brs-js did not load from the CDN, so saving will not work. Reload with a connection.", "bad");
-});
+window.addEventListener("load", () => setMessage("", ""));
 </script>
 </body>
 </html>
