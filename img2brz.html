@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "1.15.3";</script>
+<script>var IMG2BRZ_VERSION = "1.23.1";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -55,13 +55,13 @@ main{display:grid; grid-template-columns:400px minmax(0,1fr); gap:16px; padding:
   main{grid-template-columns:minmax(0,1fr)}
   #settings,#left{grid-column:auto; grid-row:auto}
   #left{display:contents}
-  #work{order:1} #settings{order:2} .output{order:3} .notes{order:4}
+  #work{order:1} #settings{order:2} .notes{order:3}
 }
 .panel{background:var(--bg-primary); border-radius:var(--r-md); padding:0 14px 14px; overflow:hidden}
 .panel + .panel{margin-top:16px}
 #left > .panel{margin-top:0}
-.output .stats{max-width:420px}
-.output #save{max-width:420px}
+/* what matters on the left, the technical numbers on the right; stacked with
+   a rule between them where the panel is too narrow for two columns */
 /* the heading is the header band across the top of the panel */
 .panel h2, .panel details > summary{
   font-family:var(--font); font-size:18px; font-weight:700; letter-spacing:.04em; text-transform:uppercase;
@@ -101,6 +101,10 @@ details[open] > summary::before{transform:rotate(90deg)}
 }
 canvas{display:block; image-rendering:pixelated; margin:0 auto}
 .bar{display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:10px}
+/* pushed to the right only where the bar fits on one line; once it wraps it
+   lines up with the rest */
+#stage{container-type:inline-size}
+@container (min-width:600px){ #orig{margin-left:auto} }
 /* buttons: neutral blue-gray by default, green for the main action */
 button,.filebtn{
   font-family:var(--font); font-size:15px; font-weight:700; text-transform:uppercase; letter-spacing:.03em;
@@ -117,6 +121,7 @@ button.primary:disabled{background:var(--main-pressed); opacity:.5; cursor:defau
 .row{display:grid; grid-template-columns:1fr auto; gap:8px; align-items:center; margin:8px 0}
 .row.child{padding-left:12px; border-left:3px solid var(--el-header)}
 .row label{color:var(--text)}
+.row .hint.limit{color:var(--warn); opacity:1}
 .row .hint{color:var(--boring-fg); font-size:12px; font-weight:400; display:block; opacity:.85}
 /* inputs: blue-gray fill with dark text, lighter while focused */
 input[type=number],input[type=text],select{
@@ -152,7 +157,6 @@ input[type=range]:disabled{opacity:.5; cursor:default}
 .seg button{height:28px; border-radius:6px; background:transparent}
 .seg button[aria-pressed=true]{background:var(--info); color:#fff}
 dl.stats{display:grid; grid-template-columns:auto 1fr; gap:4px 14px; margin:0}
-dl.stats hr{grid-column:1/-1; width:100%; margin:6px 0}
 dl.stats dt{color:var(--boring-fg)}
 dl.stats dd{margin:0; text-align:right; font-variant-numeric:tabular-nums; color:#fff}
 dl.stats > dt:nth-of-type(even), dl.stats > dt:nth-of-type(even) + dd{background:transparent}
@@ -161,17 +165,12 @@ dl.stats > dt:nth-of-type(even), dl.stats > dt:nth-of-type(even) + dd{background
 .note.bad{border-color:var(--error)}
 details{margin:0}
 hr.split{border:0; border-top:2px solid var(--el-header); margin:12px 0 8px}
-.warnicon{
-  display:inline-flex; align-items:center; justify-content:center; cursor:help;
-  width:20px; height:20px; border-radius:6px; background:var(--warn); color:#fff;
-  font-size:13px; font-weight:700; line-height:1;
-}
-.warnicon[hidden]{display:none}
 .legend{display:flex; gap:12px; flex-wrap:wrap; color:var(--boring-fg); font-size:13px; margin-top:8px}
 .legend[hidden]{display:none}
 .swatch{display:inline-block; width:10px; height:10px; vertical-align:-1px; margin-right:4px; border-radius:3px}
 .notes p{margin:0 0 10px; max-width:78ch; color:var(--text); font-weight:400; font-size:15px; line-height:1.45}
 .notes p:last-child{margin-bottom:0}
+abbr{text-decoration:underline dotted; text-underline-offset:3px; cursor:help}
 kbd{font-family:var(--font); background:var(--el); color:#fff; border-radius:4px; padding:0 5px}
 </style>
 </head>
@@ -200,8 +199,8 @@ kbd{font-family:var(--font); background:var(--el); color:#fff; border-radius:4px
           <button class="ghost" id="zoomOut" aria-label="Zoom out">-</button>
           <span id="zoomLabel" style="min-width:4ch;text-align:center">1x</span>
           <button class="ghost" id="zoomIn" aria-label="Zoom in">+</button>
-          <button class="ghost" id="clear">Remove image</button>
-          <button class="ghost" id="orig" style="margin-left:auto" title="Hold S, or this button, to see the source image"><u>S</u>how original</button>
+          <button class="ghost" id="clear" title="Remove image">Remove</button>
+          <button class="ghost" id="orig" title="Hold S, or this button, to see the source image"><u>S</u>how original</button>
         </div>
         <div class="canvaswrap">
           <canvas id="preview"></canvas>
@@ -216,20 +215,6 @@ kbd{font-family:var(--font); background:var(--el); color:#fff; border-radius:4px
     </div>
   </section>
 
-    <div class="panel output">
-      <h2>Output</h2>
-      <dl class="stats" id="stats">
-        <dt>Resolution</dt><dd id="sRes">-</dd>
-        <dt>Dimensions</dt><dd id="sStuds">-</dd>
-        <dt>Text bricks</dt><dd id="sBricks">-</dd>
-        <hr class="split">
-        <dt>Bytes</dt><dd id="sChars">-</dd>
-        <dt>Color tags</dt><dd id="sTags">-</dd>
-        <dt>Color error (avg / max)</dt><dd id="sErr">-</dd>
-      </dl>
-      <div id="msg"></div>
-      <div style="margin-top:12px"><button class="primary" id="save" disabled>Save .brz</button></div>
-    </div>
   <div class="panel notes">
     <details>
     <summary><h2>How it works</h2></summary>
@@ -237,7 +222,7 @@ kbd{font-family:var(--font); background:var(--el); color:#fff; border-radius:4px
 
     <p>Pixels get turned into text components on bricks, packed on the left side of the prefab. They are placed approximately where the pixels themselves lie in-world. When the selected size is not a multiple of micro in size, the image slightly extends outside the prefab on the bottom and right sides. An invisible red brick is added as padding on the right, to make the prefab's size match the image's.</p>
 
-    <p>Lowering the quality merges adjacent pixels' colors, using fewer color tags and allowing you to save on bricks. The PELT algorithm is used to pick the best-looking way to do this, depending on the quality.</p>
+    <p>Lowering the quality merges adjacent pixels' colors, using fewer color tags and allowing you to save on bricks. The <abbr title="Pruned Exact Linear Time">PELT</abbr> algorithm is used to pick the best-looking way to do this, depending on the quality.</p>
     </details>
   </div>
   </div>
@@ -254,17 +239,16 @@ kbd{font-family:var(--font); background:var(--el); color:#fff; border-radius:4px
         <input type="number" id="hStuds" min="0.2" step="0.2" value="20">
       </div>
       <div class="row">
+        <label for="pps">Pixels per stud <span class="hint limit" id="ppsOut"></span></label>
+        <span style="display:flex; gap:6px; align-items:center">
+          <input type="number" id="pps" min="1" step="1" value="5" style="width:92px">
+        </span>
+      </div>
+      <div class="row">
         <label for="down">Downsample factor <span class="hint" id="downOut"></span></label>
         <span style="display:flex; gap:6px">
           <input type="number" id="down" min="1" step="1" value="1" style="width:92px">
           <button class="ghost" id="downReset" title="Back to the image's own resolution">Reset</button>
-        </span>
-      </div>
-      <div class="row">
-        <label for="pps">Pixels per stud</label>
-        <span style="display:flex; gap:6px; align-items:center">
-          <span class="warnicon" id="ppsWarn" role="img" hidden>!</span>
-          <input type="number" id="pps" min="1" step="1" value="5" style="width:92px">
         </span>
       </div>
       <div class="row">
@@ -283,13 +267,9 @@ kbd{font-family:var(--font); background:var(--el); color:#fff; border-radius:4px
         <label for="alpha">Alpha cutoff <span class="hint" id="alphaOut">128</span></label>
         <input type="range" id="alpha" min="0" max="255" value="128">
       </div>
-      <!-- one of these shows at a time, whichever the merge algorithm uses -->
-      <div class="row" id="rowTol">
-        <label for="tol">Quality <span class="hint" id="tolOut">lossless</span></label>
-        <input type="range" id="tol" min="0" max="5" step="0.1" value="5">
-      </div>
-      <div class="row" id="rowLam">
-        <label for="lam">Quality <span class="hint" id="lamOut">best</span></label>
+      <div class="row">
+        <label for="lam"><abbr title="The number is how much color error is worth accepting,
+to save one color tag. Higher merges more.">Quality</abbr> <span class="hint" id="lamOut">best</span></label>
         <input type="range" id="lam" min="0" max="100" step="1" value="100">
       </div>
     </div>
@@ -302,6 +282,7 @@ kbd{font-family:var(--font); background:var(--el); color:#fff; border-radius:4px
           <option value="2" selected>Plastic</option>
           <option value="0">Unlit</option>
           <option value="4">Glow</option>
+          <option value="7">Lantern</option>
           <option value="3">Metallic</option>
           <option value="5">Translucent plastic</option>
           <option value="6">Glass</option>
@@ -327,16 +308,27 @@ kbd{font-family:var(--font); background:var(--el); color:#fff; border-radius:4px
 
     </div>
 
+    <div class="panel output">
+      <h2>Output</h2>
+      <dl class="stats">
+        <dt>Resolution</dt><dd id="sRes">-</dd>
+        <dt>Dimensions</dt><dd id="sStuds">-</dd>
+        <dt>Text bricks</dt><dd id="sBricks">-</dd>
+      </dl>
+      <hr class="split">
+      <dl class="stats">
+        <dt>Bytes</dt><dd id="sChars">-</dd>
+        <dt><abbr title="How many times the color changes. Each one costs
+16 bytes, or 13 with short color tags.">Color tags</abbr></dt><dd id="sTags">-</dd>
+        <dt><abbr title="Euclidean distance in OKLab, times 100">Color error</abbr> (<abbr title="RMS (root mean square)">avg</abbr> / max)</dt><dd id="sErr">-</dd>
+      </dl>
+      <div id="msg"></div>
+      <div style="margin-top:12px"><button class="primary" id="save" disabled>Save .brz</button></div>
+    </div>
+
     <div class="panel">
       <details>
         <summary><h2>Advanced</h2></summary>
-        <div class="row">
-          <label for="algo">Merge algorithm</label>
-          <select id="algo" style="width:190px">
-            <option value="pelt" selected>PELT, least squares</option>
-            <option value="greedy">Greedy, max error</option>
-          </select>
-        </div>
         <div class="row">
           <label for="hex4">Short color tags <span class="hint">12-bit color, usually looks worse</span></label>
           <input type="checkbox" id="hex4">
@@ -353,23 +345,27 @@ kbd{font-family:var(--font); background:var(--el); color:#fff; border-radius:4px
         </div>
         <div class="row">
           <label for="font">Font asset</label>
-          <input type="text" class="wide" id="font" value="GlacialIndifferencePlus">
+          <input type="text" class="wide" id="font" value="IosevkaTerm">
         </div>
         <div class="row">
-          <label for="lineHeight">Line height <span class="hint">at 1x, scales with pixel size</span></label>
-          <input type="number" id="lineHeight" step="0.00001" value="1.52">
+          <label for="lineHeight">Line height <span class="hint">at <abbr title="1x is 5 pixels per stud">1x</abbr>, scales with pixel size</span></label>
+          <input type="number" id="lineHeight" step="0.000001" value="11.983871">
+        </div>
+        <div class="row">
+          <label for="widthScale">Width scale <span class="hint">does not scale</span></label>
+          <input type="number" id="widthScale" step="0.001" value="0.248">
         </div>
         <div class="row">
           <label for="lineOffset">Line spacing <span class="hint">does not scale</span></label>
-          <input type="number" id="lineOffset" step="0.1" value="-6">
+          <input type="number" id="lineOffset" step="0.001" value="-36.032">
         </div>
         <div class="row">
           <label for="kerning">Letter spacing</label>
           <input type="number" id="kerning" step="0.1" value="0">
         </div>
         <div class="row">
-          <label for="baseY">Base Y offset at 1x <span class="hint">scales with pixel size</span></label>
-          <input type="number" id="baseY" step="0.000001" value="-0.260254">
+          <label for="baseY">Base Y offset at <abbr title="1x is 5 pixels per stud">1x</abbr> <span class="hint">scales with pixel size</span></label>
+          <input type="number" id="baseY" step="0.000001" value="5.370968">
         </div>
         <div class="row">
           <label for="baseX">Base X offset</label>
@@ -389,7 +385,8 @@ kbd{font-family:var(--font); background:var(--el); color:#fff; border-radius:4px
 <script>
 // ===== CORE START (no DOM in here; also loaded by the node test) =====
 const EM = "\u2003";      // em space, one transparent pixel
-const BLOCK = "\u2588";   // full block, one opaque pixel
+const BAR = "\u2501";     // heavy horizontal bar, one opaque pixel
+const BLOCK = "\u2588";   // full block, the same for very large pixels
 const BR = "\r";          // the game turns \n into \r\n, so \r alone costs one char
 const MICRO_HALF = 1;     // a 0.2x0.2x0.2 micro is 2cm across, so 1cm each way
 const STUD_CM = 10;
@@ -397,7 +394,7 @@ const STUD_CM = 10;
 function hex6(r, g, b) {
   return ((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1);
 }
-/* Expects colors already on the 12-bit grid, which is what snap4 returns.
+/* Expects colors already on the 12-bit grid, which is what snap4Lab returns.
    Rounding here instead would silently undo the perceptual snap, so it
    complains rather than guessing. */
 function hex3(r, g, b) {
@@ -446,15 +443,10 @@ for (let i = 0; i <= 4096; i++) {
    possible per-channel table matches plain rounding exactly. Searching one
    cell each way is enough; two helps 2% of colors by a mean of 0.03.
 
-   The table of the 4096 available colors is built on first use, and results
-   are memoized, since the same source colors recur constantly. */
-let LAB4 = null, SNAP_KEY = null, SNAP_VAL = null;
+   The table of the 4096 available colors is built on first use. */
+let LAB4 = null;
 function build4() {
   LAB4 = new Float64Array(4096 * 3);
-  // direct-mapped cache, one slot per key hash: a Map costs more in both
-  // lookup and garbage once a photograph pushes a million colors through it
-  SNAP_KEY = new Int32Array(1 << 20).fill(-1);
-  SNAP_VAL = new Int32Array(1 << 20);
   const t = [0, 0, 0];
   for (let r = 0; r < 16; r++) for (let g = 0; g < 16; g++) for (let b = 0; b < 16; b++) {
     oklab(r * 17, g * 17, b * 17, t);
@@ -462,13 +454,10 @@ function build4() {
     LAB4[k] = t[0]; LAB4[k + 1] = t[1]; LAB4[k + 2] = t[2];
   }
 }
-const PIX4 = [0, 0, 0], LAB_SCRATCH = [0, 0, 0];
 
 /* Nearest 12-bit color to a target already in OKLab, searching the cell
-   around the rgb given. Callers that hold the target's OKLab pass it in and
-   save the conversion, and pass `labOut` to receive the chosen color's own
-   OKLab, which the table already holds. */
-function snap4Lab(L, A, B, r, g, b, o, labOut) {
+   around the rgb given. */
+function snap4Lab(L, A, B, r, g, b, o) {
   if (!LAB4) build4();
   const cr = Math.round(r / 17), cg = Math.round(g / 17), cb = Math.round(b / 17);
   let br = cr, bg = cg, bb = cb, best = Infinity;
@@ -485,29 +474,10 @@ function snap4Lab(L, A, B, r, g, b, o, labOut) {
       }
     }
   }
-  if (labOut) {
-    const k = ((br * 16 + bg) * 16 + bb) * 3;
-    labOut[0] = LAB4[k]; labOut[1] = LAB4[k + 1]; labOut[2] = LAB4[k + 2];
-  }
   o[0] = br * 17; o[1] = bg * 17; o[2] = bb * 17;
   return o;
 }
-function snap4(r, g, b, o) {
-  if (!LAB4) build4();
-  const key = (r << 16) | (g << 8) | b, slot = key & 0xfffff;
-  if (SNAP_KEY[slot] === key) {
-    const v = SNAP_VAL[slot];
-    o[0] = v >> 16; o[1] = (v >> 8) & 255; o[2] = v & 255;
-    return o;
-  }
-  oklab(r, g, b, PIX4);
-  snap4Lab(PIX4[0], PIX4[1], PIX4[2], r, g, b, o, null);
-  SNAP_KEY[slot] = key;
-  SNAP_VAL[slot] = (o[0] << 16) | (o[1] << 8) | o[2];
-  return o;
-}
-
-function oklabToRgb(L, A, B, short, o, labOut) {
+function oklabToRgb(L, A, B, short, o) {
   const l = (L + 0.3963377774 * A + 0.2158037573 * B) ** 3;
   const m = (L - 0.1055613458 * A - 0.0638541728 * B) ** 3;
   const s = (L - 0.0894841775 * A - 1.2914855480 * B) ** 3;
@@ -516,34 +486,11 @@ function oklabToRgb(L, A, B, short, o, labOut) {
   o[1] = back(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s);
   o[2] = back(-0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s);
   // the target is already in OKLab here, so no round trip is needed
-  if (short) return snap4Lab(L, A, B, o[0], o[1], o[2], o, labOut);
-  if (labOut) oklab(o[0], o[1], o[2], labOut);
+  if (short) return snap4Lab(L, A, B, o[0], o[1], o[2], o);
   return o;
 }
 
-/* Read RGBA bytes into per-pixel color tags, and merge neighbors into runs
-   of one color while doing it.
-
-   A run is a stretch of the reading order, wrapping across rows exactly the
-   way the color tag does, and it paints one color. A pixel joins if the
-   color the run would then paint stays within `tolerance` of every color
-   already in it, so no pixel is ever moved further than the tolerance and the
-   run keeps re-centering itself as it goes, which fits gradients far better
-   than sticking with the color it opened on.
-
-   The membership test uses the corners of the run's OKLab bounding box: every
-   member sits inside that box, so bounding the corners bounds the members.
-   Transparent pixels neither join nor break a run, since they draw nothing
-   and the color tag carries across them. Trailing transparent pixels on a
-   row are dropped: they cost characters and change nothing.
-
-   Pixels come back as indices into a palette of tag strings, in one flat
-   typed array. A string reference per pixel is four bytes either way on paper
-   but costs far more in practice once a picture runs to millions of them.
-   Two runs that paint the same color share an index when they are adjacent,
-   which is the only case where it changes what the encoder emits, since any
-   run in between resets the tag anyway. */
-/* Shared by both merge algorithms: turns a stretch of the reading order into
+/* Turns a stretch of the reading order into
    one painted color, records what the tag was, and keeps the error tally. */
 function makePainter(data, w, alphaThreshold, short, cells, palette, shown) {
   const hex = short ? hex3 : hex6;
@@ -586,7 +533,7 @@ function makePainter(data, w, alphaThreshold, short, cells, palette, shown) {
    are adjacent, which is the only case where it changes what the encoder
    emits, since any run in between resets the tag anyway. */
 function readCells(data, w, h, o) {
-  const { alphaThreshold, short, algorithm } = o;
+  const { alphaThreshold, short } = o;
   const cells = new Int32Array(w * h).fill(-1);   // -1 is transparent
   const palette = [];
   const rowEnd = new Int32Array(h);
@@ -597,105 +544,8 @@ function readCells(data, w, h, o) {
     rowEnd[y] = end;
   }
   const painter = makePainter(data, w, alphaThreshold, short, cells, palette, shown);
-  const runs = algorithm === "pelt"
-    ? mergePelt(data, w, h, o, painter)
-    : mergeGreedy(data, w, h, o, painter);
+  const runs = mergePelt(data, w, h, o, painter);
   return Object.assign({ cells, palette, rowEnd, shown, runs }, painter.stats());
-}
-
-/* Greedy: grow a run until the color it would paint no longer sits within the
-   tolerance of every color already in it, so no pixel is ever moved further
-   than the tolerance. The run re-picks its color as it goes, which fits
-   gradients far better than sticking with the one it opened on.
-
-   The membership test uses the corners of the run's OKLab bounding box: every
-   member sits inside that box, so bounding the corners bounds the members.
-   That is a worst-case rule on where runs break; the color a run paints is
-   its average, which minimises the squared error of its members. */
-function mergeGreedy(data, w, h, o, painter) {
-  const { alphaThreshold, short, tolerance } = o;
-  const T = Math.max(0, tolerance || 0) / 100;
-
-  // scratch, reused for every pixel: allocating here dominated the loop
-  const pix = [0, 0, 0], cand = [0, 0, 0], paintLab = [0, 0, 0], last = [0, 0, 0];
-  const lo = [0, 0, 0], hi = [0, 0, 0], nlo = [0, 0, 0], nhi = [0, 0, 0], paint = [0, 0, 0];
-  const mid = [0, 0, 0];
-  let sumL = 0, sumA = 0, sumB = 0, count = 0;
-  let open = false, runStart = 0, lastPacked = -1, runs = 0;
-
-  const commit = end => {
-    if (!open) return;
-    painter.paint(runStart, end, paint[0], paint[1], paint[2]);
-    runs++;
-    open = false;
-  };
-
-  /* The color a run covering this box would paint, and how far that color
-     sits from the furthest corner. The candidate is the average of the
-     members, which is what minimises their squared error; the corner check
-     still bounds every member by the tolerance. */
-  const fit = (blo, bhi, out, mL, mA, mB, n) => {
-    mid[0] = mL / n; mid[1] = mA / n; mid[2] = mB / n;
-    oklabToRgb(mid[0], mid[1], mid[2], short, out, paintLab);
-    let worst = 0;
-    for (let k = 0; k < 8; k++) {
-      const a = (k & 1 ? bhi : blo)[0] - paintLab[0];
-      const b = (k & 2 ? bhi : blo)[1] - paintLab[1];
-      const c = (k & 4 ? bhi : blo)[2] - paintLab[2];
-      const d = Math.sqrt(a * a + b * b + c * c);
-      if (d > worst) worst = d;
-    }
-    return worst;
-  };
-
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const i = y * w + x, j = i * 4;
-      if (data[j + 3] < alphaThreshold) continue;   // cells already reads -1
-      const r = data[j], g = data[j + 1], b = data[j + 2];
-      const packed = (r << 16) | (g << 8) | b;
-      if (open && packed === lastPacked) {
-        // identical to the pixel before it, so the box cannot move, but the
-        // average still has to count it
-        sumL += last[0]; sumA += last[1]; sumB += last[2]; count++;
-        continue;
-      }
-      lastPacked = packed;
-
-      if (T > 0) {
-        oklab(r, g, b, pix);
-        last[0] = pix[0]; last[1] = pix[1]; last[2] = pix[2];
-        if (open) {
-          // no fast path for a pixel already inside the box: it still moves
-          // the average, so the color has to be re-picked and re-checked
-          let dx = 0, ok = true;
-          for (let k = 0; k < 3; k++) {
-            nlo[k] = pix[k] < lo[k] ? pix[k] : lo[k];
-            nhi[k] = pix[k] > hi[k] ? pix[k] : hi[k];
-            const e = nhi[k] - nlo[k]; dx += e * e;
-          }
-          // no color can beat half the box diagonal, so reject hopeless
-          // boxes before paying for the inverse transform
-          if (Math.sqrt(dx) / 2 > T) ok = false;
-          if (ok && fit(nlo, nhi, cand, sumL + pix[0], sumA + pix[1], sumB + pix[2], count + 1) <= T) {
-            for (let k = 0; k < 3; k++) { lo[k] = nlo[k]; hi[k] = nhi[k]; paint[k] = cand[k]; }
-            sumL += pix[0]; sumA += pix[1]; sumB += pix[2]; count++;
-            continue;
-          }
-          commit(i);
-        }
-        for (let k = 0; k < 3; k++) { lo[k] = pix[k]; hi[k] = pix[k]; }
-        sumL = pix[0]; sumA = pix[1]; sumB = pix[2]; count = 1;
-      } else if (open) commit(i);
-
-      if (short) snap4(r, g, b, paint);
-      else { paint[0] = r; paint[1] = g; paint[2] = b; }
-      open = true;
-      runStart = i;
-    }
-  }
-  commit(w * h);
-  return runs;
 }
 
 /* PELT: exact least-squares segmentation of the reading order, trading total
@@ -706,33 +556,48 @@ function mergeGreedy(data, w, h, o, painter) {
 
    Candidates that can never beat the current best are pruned, which keeps it
    near linear on real pictures. There is no bound on how far one pixel may
-   move, unlike the greedy rule; the penalty only controls the total. */
+   move; the penalty only controls the total. */
 const PELT_MAX_CANDIDATES = 4096;
 function mergePelt(data, w, h, o, painter) {
   const { alphaThreshold, short, lambda } = o;
   const total = w * h;
 
-  // gather the opaque pixels and their prefix sums in one pass
+  // gather the opaque pixels, one weighted point per stretch of equal colors.
+  // splitting such a stretch never pays, and as separate points every pixel of
+  // it would survive pruning, which made flat areas quadratic
   let n = 0;
-  for (let i = 0; i < total; i++) if (data[i * 4 + 3] >= alphaThreshold) n++;
+  for (let i = 0, last = -1; i < total; i++) {
+    if (data[i * 4 + 3] < alphaThreshold) continue;
+    const c = (data[i * 4] << 16) | (data[i * 4 + 1] << 8) | data[i * 4 + 2];
+    if (c !== last) { n++; last = c; }
+  }
   if (!n) return 0;
-  const at = new Int32Array(n);
+  const at = new Int32Array(n), pN = new Float64Array(n + 1);
   const pL = new Float64Array(n + 1), pA = new Float64Array(n + 1);
   const pB = new Float64Array(n + 1), pQ = new Float64Array(n + 1);
   const lab = [0, 0, 0];
-  let k = 0;
+  let k = 0, first = -1, count = 0, color = -1;
+  const close = () => {
+    if (!count) return;
+    oklab(color >> 16, (color >> 8) & 255, color & 255, lab);
+    at[k] = first;
+    pN[k + 1] = pN[k] + count;
+    pL[k + 1] = pL[k] + count * lab[0];
+    pA[k + 1] = pA[k] + count * lab[1];
+    pB[k + 1] = pB[k] + count * lab[2];
+    pQ[k + 1] = pQ[k] + count * (lab[0] * lab[0] + lab[1] * lab[1] + lab[2] * lab[2]);
+    k++;
+  };
   for (let i = 0; i < total; i++) {
     if (data[i * 4 + 3] < alphaThreshold) continue;
-    oklab(data[i * 4], data[i * 4 + 1], data[i * 4 + 2], lab);
-    at[k] = i;
-    pL[k + 1] = pL[k] + lab[0];
-    pA[k + 1] = pA[k] + lab[1];
-    pB[k + 1] = pB[k] + lab[2];
-    pQ[k + 1] = pQ[k] + lab[0] * lab[0] + lab[1] * lab[1] + lab[2] * lab[2];
-    k++;
+    const c = (data[i * 4] << 16) | (data[i * 4 + 1] << 8) | data[i * 4 + 2];
+    if (c === color) { count++; continue; }
+    close();
+    first = i; count = 1; color = c;
   }
+  close();
   const cost = (s, t) => {
-    const m = t - s;
+    const m = pN[t] - pN[s];
     const dl = pL[t] - pL[s], da = pA[t] - pA[s], db = pB[t] - pB[s];
     const v = (pQ[t] - pQ[s]) - (dl * dl + da * da + db * db) / m;
     return v > 0 ? v : 0;      // clamp the float dust on a constant run
@@ -778,8 +643,8 @@ function mergePelt(data, w, h, o, painter) {
   // what oklabToRgb picks
   const out = [0, 0, 0];
   for (let c = 0; c + 1 < cuts.length; c++) {
-    const s = cuts[c], t = cuts[c + 1], m = t - s;
-    oklabToRgb((pL[t] - pL[s]) / m, (pA[t] - pA[s]) / m, (pB[t] - pB[s]) / m, short, out, null);
+    const s = cuts[c], t = cuts[c + 1], m = pN[t] - pN[s];
+    oklabToRgb((pL[t] - pL[s]) / m, (pA[t] - pA[s]) / m, (pB[t] - pB[s]) / m, short, out);
     painter.paint(at[s], t < n ? at[t] : total, out[0], out[1], out[2]);
   }
   return cuts.length - 1;
@@ -795,7 +660,7 @@ function mergePelt(data, w, h, o, painter) {
 const GLYPH_BYTES = 3;        // U+2003 and U+2588 alike
 const BR_BYTES = 1;           // \r
 
-function encode(cells, palette, rowEnd, w, h, limit, short) {
+function encode(cells, palette, rowEnd, w, h, limit, short, glyph) {
   const tagLen = short ? 13 : 16;             // <color="rgb"> or <color="rrggbb">
   const worst = tagLen + GLYPH_BYTES;
   const chunks = [];
@@ -831,8 +696,8 @@ function encode(cells, palette, rowEnd, w, h, limit, short) {
       const c = cells[base + x];
       let piece, cost;
       if (c < 0) { piece = EM; cost = GLYPH_BYTES; }
-      else if (c === ch.color) { piece = BLOCK; cost = GLYPH_BYTES; }
-      else { piece = '<color="' + palette[c] + '">' + BLOCK; cost = tagLen + GLYPH_BYTES; }
+      else if (c === ch.color) { piece = glyph; cost = GLYPH_BYTES; }
+      else { piece = '<color="' + palette[c] + '">' + glyph; cost = tagLen + GLYPH_BYTES; }
       if (ch.len + cost > limit) { open(y, x); freshRow = true; continue; }
       ch.text += piece;
       ch.len += cost;
@@ -851,9 +716,25 @@ function encode(cells, palette, rowEnd, w, h, limit, short) {
    not run, this reads as "dev". */
 const VERSION = typeof IMG2BRZ_VERSION === "string" ? IMG2BRZ_VERSION : "dev";
 
-/* LineHeight is the glyph's size: at the calibrated value a block glyph is
-   exactly one pixel across, so the pixels tile with no seam and no overlap.
-   Kerning and LineSpacing are left as calibrated and do not scale. */
+/* A pixel is a heavy bar in Iosevka Term, squashed square by WidthScale. The
+   game misbehaves with text under 0.1cm, and it is the text that has to stay
+   over that, not the glyph: a thin bar makes a far smaller pixel than a full
+   block at the same text size.
+
+   Everything follows from the font, in thousandths of an em. The bar is 500
+   wide, the full advance, and spans 278 to 402. LineHeight is the ink height of
+   "Hello", 743, whose top is at 735, and that top is what hangs from the anchor.
+   The natural line pitch is 40/32 em, and one unit of LineOffset is 1/32 em.
+
+     LineHeight   2cm * 743 / 124           per 2cm pixel
+     WidthScale   124 / 500
+     LineOffset   32 * 0.124 - 40
+     base Y       2cm * (735 - 402) / 124   per 2cm pixel
+
+   The price is large text and a large offset, and the game caps both, so
+   pixels over a stud across use the full block instead. That one is 500 wide
+   and spans -285 to 965, and its rows already sit exactly one glyph apart. */
+const BIG_PIXEL = { glyph: BLOCK, lineHeight: 1.1888, widthScale: 2.5, lineOffset: 0, baseY: -0.368 };
 const RIGHT_X = -1;
 
 /* The client that wrote the reference clipboards. Cosmetic, but brs-js's
@@ -869,6 +750,28 @@ const GAME_VERSION = "CL15526";
    belongs to.
 
    In-plane coordinates: u runs right along the text, v runs up. */
+/* Micros can't overlap, but six micro wedges share one 2cm cube without
+   touching, and together they fill it exactly. Each is turned so its text
+   reads upright on the same plane a plain micro's does, so an anchor's offset
+   doesn't depend on which of these carries it. The last two only get there
+   with their text turned by 180 degrees, so they come last. The two marked
+   front are the ones whose faces make up the front of a full cube. */
+const MICRO = { asset: 0, direction: 4, rotation: 3, face: 1, turn: 0 };
+const WEDGES = [
+  { asset: 1, direction: 4, rotation: 1, face: 0, turn: 0 },
+  { asset: 1, direction: 2, rotation: 0, face: 4, turn: 0 },
+  { asset: 1, direction: 3, rotation: 2, face: 5, turn: 0, front: true },
+  { asset: 2, direction: 4, rotation: 3, face: 1, turn: 0, front: true },
+  { asset: 1, direction: 5, rotation: 3, face: 1, turn: 180 },
+  { asset: 2, direction: 2, rotation: 2, face: 4, turn: 180 },
+];
+const GREEN = [0, 255, 0];
+const BRICK_ASSETS = [
+  "PB_DefaultMicroBrick",
+  "PB_DefaultMicroWedgeHalfInnerCornerInverted",
+  "PB_DefaultMicroWedgeHalfInnerCorner",
+];
+
 /* One anchor micro per component, laid out on a 2cm grid over the picture.
 
    The old rule put each anchor where its own text starts and shoved it aside
@@ -919,16 +822,20 @@ function planAnchors(chunks, opts) {
   const out = [];
   let outside = 0;
 
-  const cells = rows * cols;
+  // share cubes only once there are more anchors than cubes
+  const perCube = Math.min(WEDGES.length, Math.max(1, Math.ceil(n / (rows * cols))));
+  const wide = cols * perCube;                        // anchors per row of cubes
+  const cells = rows * wide;
+  const inCube = new Map();
   let prev = -1;
   for (let i = 0; i < n; i++) {
     const c = chunks[i];
     const want = rows <= 1 ? 0
       : Math.min(rows - 1, Math.round((c.startRow / h) * (rows - 1)));
     const seat = Math.max(i, cells - n + i);          // packed against the end
-    const at = Math.min(Math.max(want * cols, prev + 1), seat);
+    const at = Math.min(Math.max(want * wide, prev + 1), seat);
     prev = at;
-    const r = (at / cols) | 0, col = at - r * cols;
+    const r = (at / wide) | 0, col = ((at - r * wide) / perCube) | 0;
     const x = 2 * col + MICRO_HALF;                   // right runs along +X
     const z = v0 - 2 * r - MICRO_HALF;
     taken.add(x + "," + z);
@@ -936,6 +843,9 @@ function planAnchors(chunks, opts) {
 
     /* Where the text has to start against where this brick's top left corner
        is. Both sit on the grid, so these come out exact. */
+    const key = x + "," + z;
+    if (!inCube.has(key)) inCube.set(key, []);
+    inCube.get(key).push(out.length);
     out.push({
       position: [x, planeY, z],
       offset: {
@@ -945,6 +855,23 @@ function planAnchors(chunks, opts) {
       },
       chunk: c,
       cell: [(2 * col + MICRO_HALF) / px, (2 * r + MICRO_HALF) / px],   // in image pixels
+    });
+  }
+
+  /* Green shows which way the prefab faces while it's being placed: the left
+     column, or for a picture one cube wide, where that would be everything,
+     the front of each cube. That takes a full cube, so whichever wedges have no
+     text to carry are added without any. */
+  const thin = boxW === 2;
+  const fillers = [];
+  for (const ids of inCube.values()) {
+    ids.forEach((id, k) => {
+      const a = out[id];
+      a.brick = thin || ids.length > 1 ? WEDGES[k] : MICRO;
+      a.green = thin ? !!a.brick.front : a.position[0] === MICRO_HALF;
+    });
+    if (thin) for (let k = ids.length; k < WEDGES.length; k++) fillers.push({
+      position: out[ids[0]].position.slice(), brick: WEDGES[k], green: !!WEDGES[k].front,
     });
   }
 
@@ -995,6 +922,7 @@ function planAnchors(chunks, opts) {
       markers.push({
         position: [box.xMin, planeY, box.zMin],
         size: [MICRO_HALF, MICRO_HALF, MICRO_HALF],
+        green: true,
       });
     }
   }
@@ -1008,9 +936,10 @@ function planAnchors(chunks, opts) {
   if (dx || dz) {
     for (const a of out) { a.position[0] += dx; a.position[2] += dz; }
     for (const m of markers) { m.position[0] += dx; m.position[2] += dz; }
+    for (const f of fillers) { f.position[0] += dx; f.position[2] += dz; }
   }
 
-  return { anchors: out, outside, markers, cols, rows };
+  return { anchors: out, outside, markers, fillers, cols, rows };
 }
 
 /* Micros are 2cm cubes, so two of them clash whenever their centers are
@@ -1031,36 +960,36 @@ function round4(v) { return Math.round(v * 1e6) / 1e6; }   // trims float noise,
    text, the offsets and the material changed. */
 function buildSave(anchors, opts) {
   const {
-    scale, font, lineHeight, lineOffset, kerning, material, materialSlider,
-    visibleAnchors, name, markers,
+    scale, font, lineHeight, widthScale, lineOffset, kerning, material, materialSlider,
+    visibleAnchors, name, markers, fillers,
     graffitiDepth, graffitiAngle, graffitiLayer,
   } = opts;
 
   const textSize = scale * lineHeight;   // lineHeight is quoted at 1x
 
-  const bricks = anchors.map(a => ({
-    asset_name_index: 0,
+  const bricks = [...anchors, ...(fillers || [])].map(a => ({
+    asset_name_index: a.brick.asset,
     size: [MICRO_HALF, MICRO_HALF, MICRO_HALF],
     position: a.position,
-    direction: 4,       // brick up is world +Z
-    rotation: 3,        // the calibrated clipboard turned to read along +X
+    direction: a.brick.direction,
+    rotation: a.brick.rotation,
     collision: visibleAnchors
       ? { player: true, weapon: true, interaction: true, tool: true, physics: true }
       : { player: false, weapon: false, interaction: false, tool: false, physics: false },
     visibility: !!visibleAnchors,
     material_index: 0,
     material_intensity: 1,
-    color: [255, 255, 255],
-    components: [{
+    color: a.green ? GREEN : [255, 255, 255],
+    components: !a.chunk ? [] : [{
       type: "Component_TextDisplay",
       data: {
         Text: a.chunk.text,
         Font: 0,
-        Rotation: 0,
+        Rotation: a.brick.turn,
         Skew: 0,
         Kerning: kerning,
         LineHeight: textSize,
-        WidthScale: 1,
+        WidthScale: widthScale,
         LineOffset: lineOffset,
         Anchor: { X: 0, Y: 0 },
         Offset: a.offset,
@@ -1074,7 +1003,7 @@ function buildSave(anchors, opts) {
         GraffitiAngleLimit: graffitiAngle,
         GraffitiLayer: graffitiLayer,
         bEnabled: true,
-        Face: 1,          // the face the calibrated clipboard draws on
+        Face: a.brick.face,
         bAlignToWedge: false,
         bOverrideColor: true,
         Typeface: 0,
@@ -1101,12 +1030,12 @@ function buildSave(anchors, opts) {
     visibility: !!visibleAnchors,
     material_index: 0,
     material_intensity: 1,
-    color: [255, 0, 0],   // red, so it is findable when the anchors are shown
+    color: marker.green ? GREEN : [255, 0, 0],
   });
 
   const save = {
     description: "made with img2brz v" + VERSION,
-    brick_assets: ["PB_DefaultMicroBrick"],
+    brick_assets: BRICK_ASSETS,
     bricks,
   };
   const now = stamp(new Date());
@@ -1175,8 +1104,7 @@ function stamp(d) {
    silently hands back the previous result. The caller uses it too, to know
    whether a run will redo that stage or coast on the memo. */
 function pixelKey(w, h, o) {
-  return [w, h, o.alphaThreshold, o.short, o.tolerance, o.limit,
-          o.algorithm, o.lambda].join("/");
+  return [w, h, o.alphaThreshold, o.short, o.limit, o.lambda, o.glyph].join("/");
 }
 
 function convert(data, w, h, o, memo) {
@@ -1192,23 +1120,23 @@ function convert(data, w, h, o, memo) {
   } else {
     const read = readCells(data, w, h, o);
     shown = read.shown; rmse = read.rmse; maxErr = read.maxErr; runs = read.runs;
-    ({ chunks, tags } = encode(read.cells, read.palette, read.rowEnd, w, h, o.limit, o.short));
+    ({ chunks, tags } = encode(read.cells, read.palette, read.rowEnd, w, h, o.limit, o.short, o.glyph));
     if (memo) Object.assign(memo, { key, data, shown, tags, chunks, rmse, maxErr, runs });
   }
-  const { anchors, outside, markers, cols, rows } = planAnchors(chunks, {
+  const { anchors, outside, markers, fillers, cols, rows } = planAnchors(chunks, {
     w, h, px,
     baseX: o.baseX,
     baseZ: o.baseZ,
     baseY: o.baseY * scale,   // the calibration nudge scales with the text
     planeY: 0,
   });
-  const built = buildSave(anchors, Object.assign({ scale, markers }, o));
+  const built = buildSave(anchors, Object.assign({ scale, markers, fillers }, o));
   return { chunks, anchors, outside, markers, cols, rows, shown, tags, rmse, maxErr, runs,
            px, scale, save: built.save, write: built.write };
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { convert, encode, readCells, planAnchors, buildSave, makePrefab, pixelKey, EM, BLOCK, BR, RIGHT_X };
+  module.exports = { convert, encode, readCells, planAnchors, buildSave, makePrefab, pixelKey, EM, BAR, BLOCK, BIG_PIXEL, BR, RIGHT_X };
 }
 // ===== CORE END =====
 
@@ -1235,15 +1163,44 @@ const state = {
    whole image width, hit the cap, and then wrote the capped figure back into
    the resolution, so the size typed next was measured against a resolution
    that had already moved. */
+const LINE_HEIGHT = 11.983871;   // see the core for where this comes from
 function studsIn(id) {
   const v = parseFloat($(id).value);
   return Number.isFinite(v) && v > 0 ? v : null;
 }
 /* No ceiling here: width and height are authoritative, so a small picture cut
    from a large image needs whatever density that works out to. */
+/* The game clamps text to between 0.1 and 200cm, so the density has a hard
+   ceiling. `state` holds what was asked for, and this is what it comes to: past
+   the ceiling the picture is resampled just enough, and since the request is
+   kept, making the picture bigger brings the resolution back by itself.
+
+   Smooth resampling takes any ratio well, so it stops right at the limit. Hard
+   pixels only survive a whole factor. */
+const MIN_TEXT_CM = 0.1;
+const MIN_PPS = 0.03;     // a pixel 33 studs across, just under 200cm text
+function maxPps() {      // a pixel is 10 / pps cm, and lineHeight is for one of 2cm
+  const most = 5 * (+$("lineHeight").value || LINE_HEIGHT) / MIN_TEXT_CM;
+  return most < 1 ? most : Math.floor(most + 1e-9);
+}
+function fitted() {
+  const { resW, resH, pps, bitmap } = state, most = maxPps();
+  if (!bitmap || pps <= most * (1 + 1e-9)) return { w: resW, h: resH, pps, capped: false };
+  const studsW = resW / pps, studsH = resH / pps;
+  if ($("smooth").checked)
+    return { w: Math.max(1, Math.round(studsW * most)), h: Math.max(1, Math.round(studsH * most)), pps: most, capped: true };
+  let k = 1, w = bitmap.width;
+  while (w > 1 && w / studsW > most * (1 + 1e-9)) w = Math.max(1, Math.round(bitmap.width / ++k));
+  return { w, h: Math.max(1, Math.round(w * resH / resW)), pps: Math.min(most, w / studsW), capped: true };
+}
+function showPps() {
+  const fit = fitted();
+  $("pps").value = +fit.pps.toFixed(4);
+  $("ppsOut").textContent = fit.capped ? "at the game's limit" : "";
+}
 function setPps(v) {
-  state.pps = Math.max(1e-4, v);
-  $("pps").value = +state.pps.toFixed(4);
+  state.pps = Math.max(MIN_PPS, v);
+  showPps();
 }
 function showStuds() {   // the fields always follow from resolution and density
   $("wStuds").value = +(state.resW / state.pps).toFixed(2);
@@ -1251,19 +1208,24 @@ function showStuds() {   // the fields always follow from resolution and density
 }
 
 const clamp = (v, lo, hi) => v < lo ? lo : v > hi ? hi : v;
+/* Untouched font settings follow the pixel size; edited ones are used as they
+   are, with the bar. */
+const FONT_FIELDS = ["font", "lineHeight", "widthScale", "lineOffset", "kerning", "baseX", "baseY"];
 function opts() {
-  return {
-    pixelsPerStud: state.pps,
+  const pps = fitted().pps;
+  const big = pps < 1 && FONT_FIELDS.every(id => $(id).value === $(id).defaultValue);
+  return Object.assign({
+    glyph: BAR,
+    pixelsPerStud: pps,
     alphaThreshold: +$("alpha").value,
     short: $("hex4").checked,
-    tolerance: toleranceOf(+$("tol").value),
-    algorithm: $("algo").value,
     lambda: lambdaOf(+$("lam").value),
     limit: Math.max(100, +$("limit").value || 32768),
     baseX: +$("baseX").value || 0,
     baseZ: +$("baseZ").value || 0,
     baseY: +$("baseY").value || 0,
-    lineHeight: +$("lineHeight").value || 1.52,
+    lineHeight: +$("lineHeight").value || LINE_HEIGHT,
+    widthScale: +$("widthScale").value || 0.248,
     lineOffset: +$("lineOffset").value || 0,
     kerning: +$("kerning").value || 0,
     material: +$("material").value,
@@ -1271,10 +1233,10 @@ function opts() {
     graffitiDepth: clamp(+$("gDepth").value || 1, 1, 200),
     graffitiAngle: clamp(+$("gAngle").value || 0, 0, 180),
     graffitiLayer: Math.round(clamp(+$("gLayer").value || 0, 0, 255)),
-    font: $("font").value.trim() || "GlacialIndifferencePlus",
+    font: $("font").value.trim() || "IosevkaTerm",
     visibleAnchors: $("showAnchors").checked,
     name: state.name,
-  };
+  }, big ? BIG_PIXEL : null);
 }
 
 /* ---- loading */
@@ -1339,7 +1301,7 @@ $("clear").addEventListener("click", () => {
   $("stage").classList.remove("on");
   $("drop").style.display = "flex";
   $("save").disabled = true;
-  setMessage("", ""); $("ppsWarn").hidden = true;
+  setMessage("", "");
   ["sRes", "sStuds", "sBricks", "sChars", "sTags", "sErr"].forEach(id => $(id).textContent = "-");
 });
 
@@ -1354,7 +1316,7 @@ function run() {
 function doRun() {
   if (!state.bitmap) return;
   const o = opts();
-  const w = Math.max(1, state.resW), h = Math.max(1, state.resH);
+  const { w, h } = fitted();
   state.w = w; state.h = h;
   if (w * h > 6e6) {
     // drop the old result rather than leaving it on screen and saveable
@@ -1406,8 +1368,8 @@ function doRun() {
       if (spent > 40) state.perPixel = spent / (w * h);   // only a real run tells us much
       const n = state.result.outside;
       setMessage(n
-        ? n + " of " + state.result.anchors.length + " anchor micros could not fit inside the picture and " +
-          "stick out past its edge. The image still shows correctly; only the invisible micros are outside. " +
+        ? n + " of " + state.result.anchors.length + " anchors could not fit inside the picture and " +
+          "stick out past its edge. The image still shows correctly; only the invisible bricks are outside. " +
           "Lower pixels per stud, or make the picture bigger, to give them room."
         : "", "warn");
     } catch (err) {
@@ -1425,13 +1387,12 @@ function stats() {
   $("sRes").textContent = state.w + " x " + state.h + " px";
   $("sStuds").textContent = fmt(state.w / o.pixelsPerStud) + " x " + fmt(state.h / o.pixelsPerStud) + " studs";
   if (!r) { ["sBricks", "sChars", "sTags", "sErr"].forEach(id => $(id).textContent = "-");
-    $("ppsWarn").hidden = true; $("save").disabled = true; return; }
+    $("save").disabled = true; return; }
   const total = r.chunks.reduce((a, c) => a + c.len, 0);
   $("sBricks").textContent = r.chunks.length.toLocaleString();
   $("sChars").textContent = total.toLocaleString();
   $("sTags").textContent = r.tags.toLocaleString();
   $("sErr").textContent = r.rmse.toFixed(2) + " / " + r.maxErr.toFixed(2);
-  checkTextSize(r, o);
   $("save").disabled = false;
 }
 function fmt(v) { return (Math.round(v * 100) / 100).toString(); }
@@ -1442,22 +1403,6 @@ function note(id, text, kind) {
   if (!text) { box.innerHTML = ""; return; }
   box.innerHTML = '<div class="note ' + (kind || "") + '"></div>';
   box.firstChild.textContent = text;
-}
-
-/* Under a tenth of a centimeter the game draws the text fine, but deleting a
-   brick and undoing it leaves the display broken. It rides on the field that
-   causes it rather than taking a message box of its own. */
-const MIN_TEXT_CM = 0.1;
-function checkTextSize(r, o) {
-  const size = o.lineHeight * r.scale;
-  const icon = $("ppsWarn");
-  icon.hidden = !(size < MIN_TEXT_CM);
-  // a title runs as wide as its longest line, so break it up by hand
-  icon.title = icon.hidden ? "" :
-    "Text size is " + (Math.round(size * 10000) / 10000) + "cm, under the " +
-    MIN_TEXT_CM + "cm\nthe game handles reliably.\n\n" +
-    "It draws correctly, but deleting a brick\nand undoing that breaks the display.\n\n" +
-    "Lower pixels per stud.";
 }
 
 /* ---- preview */
@@ -1572,6 +1517,7 @@ $("wStuds").addEventListener("input", () => {
   if (w === null || !state.bitmap) return;          // still typing
   setPps(state.resW / w);                            // same pixels, drawn bigger or smaller
   if (locked()) $("hStuds").value = +(state.resH / state.pps).toFixed(2);
+  showFactor();
   run();
 });
 $("hStuds").addEventListener("input", () => {
@@ -1583,6 +1529,7 @@ $("hStuds").addEventListener("input", () => {
   } else {
     state.resH = Math.max(1, Math.round(h * state.pps));   // stretch vertically
   }
+  showFactor();
   run();
 });
 // on blur or enter the fields snap back to what the state actually holds,
@@ -1609,9 +1556,11 @@ $("lockAspect").addEventListener("change", () => { if (state.bitmap) { showStuds
    source does not divide evenly. */
 const effectiveFactor = () => state.bitmap ? state.bitmap.width / state.resW : 1;
 function showFactor() {
-  $("down").value = +state.factor.toFixed(3);
-  const real = effectiveFactor();
-  $("downOut").textContent = Math.abs(real - state.factor) < 5e-4
+  const fit = fitted(), real = state.bitmap ? state.bitmap.width / fit.w : 1;
+  // held at the limit the factor is whatever that took, whole for hard pixels
+  const asked = !fit.capped ? state.factor : $("smooth").checked ? real : Math.round(real);
+  $("down").value = +asked.toFixed(3);
+  $("downOut").textContent = Math.abs(real - asked) < 5e-4
     ? ""
     : (+real.toFixed(3)) + " after rounding";
 }
@@ -1627,6 +1576,7 @@ function applyPps() {
   state.resW = Math.max(1, Math.round(w * state.pps));
   state.resH = Math.max(1, Math.round(h * state.pps));
   state.factor = effectiveFactor();      // the density chose it, so it is what it is
+  $("ppsOut").textContent = fitted().capped ? "at the game's limit" : "";
   showFactor();
   run();
 }
@@ -1647,38 +1597,28 @@ function applyFactor() {
 $("pps").addEventListener("input", applyPps);
 $("down").addEventListener("input", applyFactor);
 // on blur or enter each field catches up with whatever the state settled on
-$("pps").addEventListener("change", () => { $("pps").value = +state.pps.toFixed(4); });
+$("pps").addEventListener("change", showPps);
+// both of these move the limit, or what it takes to stay under it
+for (const id of ["smooth", "lineHeight"]) $(id).addEventListener("change", () => { showPps(); showFactor(); });
 $("down").addEventListener("change", showFactor);
 $("downReset").addEventListener("click", () => {
   if (!state.bitmap) return;
   $("down").value = 1;
   applyFactor();
+  showFactor();        // at the limit it cannot be 1
 });
-/* Both sliders run worst to best from left to right, so each one is read
-   backwards from the parameter it drives. The penalty spans four decades and
-   is logarithmic; it is quoted in the tolerance's units squared, per pixel
-   per run, so at 100 a new tag is worth opening if it saves a hundred pixels
-   a dE of 1. */
-const toleranceOf = q => Math.round((5 - q) * 10) / 10;
+/* The slider runs worst to best from left to right, so it is read backwards
+   from the penalty it drives. The penalty spans four decades and is
+   logarithmic; it is in squared dE per pixel per run, so at 100 a new tag is
+   worth opening if it saves a hundred pixels a dE of 1. */
 const lambdaOf = q => Math.pow(10, (100 - q) / 20 - 1);
-function showAlgo() {
-  const pelt = $("algo").value === "pelt";
-  $("rowTol").style.display = pelt ? "none" : "";
-  $("rowLam").style.display = pelt ? "" : "none";
-  showTolLabel();
-  showLamLabel();
-}
-function showTolLabel() {
-  const t = toleranceOf(+$("tol").value);
-  $("tolOut").textContent = t ? "max dE " + t.toFixed(1) : "lossless";
-}
 function showLamLabel() {
   const l = lambdaOf(+$("lam").value);
   $("lamOut").textContent = +$("lam").value >= 100 ? "best" : l < 1 ? l.toFixed(2) : Math.round(l);
 }
-/* Plastic and unlit ignore the intensity, and the graffiti settings only mean
-   anything to the graffiti material. */
-const FLAT_MATERIALS = [0, 2];   // unlit, plastic
+/* Unlit, graffiti and plastic ignore the intensity, and the graffiti settings
+   only mean anything to the graffiti material. */
+const FLAT_MATERIALS = [0, 1, 2];   // unlit, graffiti, plastic
 const GRAFFITI = 1;
 function showMaterial() {
   const m = +$("material").value;
@@ -1691,9 +1631,7 @@ function showMaterial() {
   }
 }
 const showAlpha = () => { $("alphaOut").textContent = $("alpha").value; run(); };
-const showTol = () => { showTolLabel(); run(); };
 $("alpha").addEventListener("input", showAlpha);
-$("algo").addEventListener("change", () => { showAlgo(); run(); });
 const showSlider = () => { showMaterial(); run(); };
 $("material").addEventListener("change", showSlider);
 $("slider").addEventListener("input", showSlider);
@@ -1702,8 +1640,7 @@ showMaterial();
 const showLam = () => { showLamLabel(); run(); };
 $("lam").addEventListener("input", showLam);
 wheelable("lam", showLam, 1);
-showAlgo();
-$("tol").addEventListener("input", showTol);
+showLamLabel();
 
 /* Wheel over a field nudges it by `grain`, holding shift for ten of those and
    ctrl for `fine` where a field has one, which also gives it the ctrl-arrow
@@ -1744,10 +1681,9 @@ function wheelable(id, after, grain, fine) {
   });
 }
 wheelable("alpha", showAlpha, 16);
-wheelable("tol", showTol);
 wheelable("pps", applyPps, 1, 0.01);
 wheelable("down", applyFactor, 1, 0.01);
-["smooth", "hex4", "limit", "baseX", "baseY", "lineHeight", "lineOffset", "kerning",
+["smooth", "hex4", "limit", "baseX", "baseY", "lineHeight", "widthScale", "lineOffset", "kerning",
  "font", "showAnchors", "gDepth", "gAngle", "gLayer", "baseZ"].forEach(id => {
   $(id).addEventListener("input", run);
   $(id).addEventListener("change", run);
