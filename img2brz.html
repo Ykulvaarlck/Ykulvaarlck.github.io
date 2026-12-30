@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "1.28.2";</script>
+<script>var IMG2BRZ_VERSION = "1.29.0";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -257,8 +257,7 @@ kbd{font-family:var(--font); background:var(--el); color:#fff; border-radius:4px
         <input type="range" id="alpha" min="0" max="255" value="128">
       </div>
       <div class="row">
-        <label for="lam"><abbr title="The number is how much color error is worth accepting,
-to save one color tag. Higher merges more.">Quality</abbr> <span class="hint" id="lamOut">best</span></label>
+        <label for="lam">Quality <span class="hint" id="lamOut">best</span></label>
         <input type="range" id="lam" min="0" max="100" step="1" value="100">
       </div>
     </div>
@@ -313,7 +312,7 @@ to save one color tag. Higher merges more.">Quality</abbr> <span class="hint" id
         <dt>Bytes</dt><dd id="sChars">-</dd>
         <dt><abbr title="How many times the color changes. Each one costs
 16 bytes, or 13 with short color tags.">Color tags</abbr></dt><dd id="sTags">-</dd>
-        <dt><abbr title="Euclidean distance in OKLab, times 100">Color error</abbr> (<abbr title="RMS (root mean square)">avg</abbr> / max)</dt><dd id="sErr"><span id="sAvg">-</span><span id="sMax"></span></dd>
+        <dt><abbr title="Euclidean distance in OKLab, times 100">Color error</abbr> (<abbr title="RMS (root mean square), with flat areas counting more">avg</abbr> / max)</dt><dd id="sErr"><span id="sAvg">-</span><span id="sMax"></span></dd>
       </dl>
       <div id="msg"></div>
       <div style="margin-top:12px"><button class="primary" id="save" disabled>Save .brz</button></div>
@@ -327,8 +326,19 @@ to save one color tag. Higher merges more.">Quality</abbr> <span class="hint" id
           <input type="checkbox" id="hex4">
         </div>
         <div class="row">
-          <label for="showAnchors">Show anchor bricks</label>
+          <label for="showAnchors">Show bricks <span class="hint">text and padding bricks</span></label>
           <input type="checkbox" id="showAnchors">
+        </div>
+
+        <hr class="split">
+        <div class="row">
+          <label for="flat"><abbr title="0 counts every pixel the same.
+Higher protects flat areas more, and gives up busy ones sooner.">Flatness weighting</abbr> <span class="hint">0 is off, 1 is normal</span></label>
+          <input type="number" id="flat" min="0" max="4" step="0.1" value="1">
+        </div>
+        <div class="row">
+          <label for="penalty"><abbr title="PELT's beta parameter. Higher merges more.">Color tag penalty</abbr> <span class="hint">set by quality</span></label>
+          <input type="number" id="penalty" min="0" step="any" value="0.1">
         </div>
 
         <hr class="split">
@@ -365,7 +375,7 @@ to save one color tag. Higher merges more.">Quality</abbr> <span class="hint" id
           <input type="number" id="baseX" step="0.01" value="0">
         </div>
         <div class="row">
-          <label for="limit">Bytes per component <span class="hint">UTF-8</span></label>
+          <label for="limit">Max bytes per component <span class="hint">UTF-8</span></label>
           <input type="number" id="limit" min="100" max="32768" step="256" value="32768">
         </div>
       </details>
@@ -485,7 +495,7 @@ function oklabToRgb(L, A, B, short, o) {
 
 /* Turns a stretch of the reading order into
    one painted color, records what the tag was, and keeps the error tally. */
-function makePainter(data, w, alphaThreshold, short, cells, palette, shown) {
+function makePainter(data, w, alphaThreshold, short, weights, cells, palette, shown) {
   const hex = short ? hex3 : hex6;
   const src = [0, 0, 0], plab = [0, 0, 0];
   let sumSq = 0, worst = 0, seen = 0;
@@ -503,11 +513,11 @@ function makePainter(data, w, alphaThreshold, short, cells, palette, shown) {
         oklab(data[i * 4], data[i * 4 + 1], data[i * 4 + 2], src);
         const a = src[0] - plab[0], b2 = src[1] - plab[1], c = src[2] - plab[2];
         const e = a * a + b2 * b2 + c * c;
-        sumSq += e; if (e > worst) worst = e; seen++;
+        sumSq += e * weights[i]; if (e > worst) worst = e; seen += weights[i];
       }
     },
     stats() {
-      return { rmse: Math.sqrt(sumSq / Math.max(1, seen)) * 100, maxErr: Math.sqrt(worst) * 100 };
+      return { rmse: Math.sqrt(sumSq / (seen || 1)) * 100, maxErr: Math.sqrt(worst) * 100 };
     },
   };
 }
@@ -536,9 +546,79 @@ function readCells(data, w, h, o) {
     for (let x = 0; x < w; x++) if (data[(y * w + x) * 4 + 3] >= alphaThreshold) end = x + 1;
     rowEnd[y] = end;
   }
-  const painter = makePainter(data, w, alphaThreshold, short, cells, palette, shown);
-  const runs = mergePelt(data, w, h, o, painter);
+  const weights = flatWeights(data, w, h, alphaThreshold);
+  const painter = makePainter(data, w, alphaThreshold, short, weights, cells, palette, shown);
+  // the reported error is always weighted at strength 1, so that results made
+  // with different strengths can be compared
+  const strength = o.flat === undefined ? 1 : o.flat;
+  const pull = strength === 1 ? weights : weights.map(v => Math.pow(v, strength));
+  const runs = mergePelt(data, w, h, o, pull, painter);
   return Object.assign({ cells, palette, rowEnd, shown, runs }, painter.stats());
+}
+
+/* How much a pixel's error counts. PELT sees one row at a time, so it can't tell
+   that the pixel it drops belongs to a line going down the picture. What gives
+   such a line away is a plain background, where nothing hides it, so errors
+   weigh more in flat areas and less in busy ones.
+
+   Busy means a large step between neighbors, taken as a low percentile over
+   the surroundings rather than an average: lines and text are sparse, so an
+   area with only those still counts as flat. It's sampled on a coarse grid and
+   interpolated, since it changes slowly. */
+const FLAT_GRID = 4, FLAT_REACH = 10, FLAT_RANK = 0.35;
+const WEIGHT_MIN = 0.12, WEIGHT_MAX = 10, WEIGHT_FALLOFF = 2.5;
+const weightsOf = new WeakMap();    // the slider redoes the merge, not this
+function flatWeights(data, w, h, alphaThreshold) {
+  const had = weightsOf.get(data);
+  if (had && had.w === w && had.alphaThreshold === alphaThreshold) return had.weights;
+
+  const n = w * h, solid = i => data[i * 4 + 3] >= alphaThreshold;
+  const step = new Float32Array(n).fill(-1);       // -1 is transparent
+  let above = new Float64Array(w * 3), row = new Float64Array(w * 3);
+  const lab = [0, 0, 0];
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x, k = x * 3;
+      if (!solid(i)) continue;
+      oklab(data[i * 4], data[i * 4 + 1], data[i * 4 + 2], lab);
+      row[k] = lab[0]; row[k + 1] = lab[1]; row[k + 2] = lab[2];
+      let sum = 0;
+      if (x && solid(i - 1)) sum += Math.sqrt(
+        (lab[0] - row[k - 3]) ** 2 + (lab[1] - row[k - 2]) ** 2 + (lab[2] - row[k - 1]) ** 2);
+      if (y && solid(i - w)) sum += Math.sqrt(
+        (lab[0] - above[k]) ** 2 + (lab[1] - above[k + 1]) ** 2 + (lab[2] - above[k + 2]) ** 2);
+      step[i] = sum * 50;                          // average of the two, times 100
+    }
+    [above, row] = [row, above];
+  }
+
+  const gw = Math.ceil(w / FLAT_GRID) + 1, gh = Math.ceil(h / FLAT_GRID) + 1;
+  const busy = new Float32Array(gw * gh), near = new Float32Array((FLAT_REACH + 1) ** 2);
+  for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) {
+    const cx = Math.min(w - 1, gx * FLAT_GRID), cy = Math.min(h - 1, gy * FLAT_GRID);
+    let m = 0;
+    for (let y = cy - FLAT_REACH; y <= cy + FLAT_REACH; y += 2) {
+      if (y < 0 || y >= h) continue;
+      // every other pixel, staggered so that no column is always skipped
+      for (let x = cx - FLAT_REACH + ((y >> 1) & 1); x <= cx + FLAT_REACH; x += 2) {
+        if (x >= 0 && x < w && step[y * w + x] >= 0) near[m++] = step[y * w + x];
+      }
+    }
+    busy[gy * gw + gx] = m ? near.subarray(0, m).sort()[(m * FLAT_RANK) | 0] : 0;
+  }
+
+  const weights = new Float32Array(n);
+  for (let y = 0; y < h; y++) {
+    const gy = (y / FLAT_GRID) | 0, v = y / FLAT_GRID - gy;
+    for (let x = 0; x < w; x++) {
+      const gx = (x / FLAT_GRID) | 0, u = x / FLAT_GRID - gx, g = gy * gw + gx;
+      const b = (busy[g] * (1 - u) + busy[g + 1] * u) * (1 - v) +
+                (busy[g + gw] * (1 - u) + busy[g + gw + 1] * u) * v;
+      weights[y * w + x] = Math.max(WEIGHT_MIN, 1 / (1 / WEIGHT_MAX + WEIGHT_FALLOFF * b));
+    }
+  }
+  weightsOf.set(data, { w, alphaThreshold, weights });
+  return weights;
 }
 
 /* PELT: exact least-squares segmentation of the reading order, trading total
@@ -547,11 +627,13 @@ function readCells(data, w, h, o) {
 
      SSE(s,t) = sum|p|^2 - |sum p|^2 / n
 
+   with every pixel counted as many times as its weight says.
+
    Candidates that can never beat the current best are pruned, which keeps it
    near linear on real pictures. There is no bound on how far one pixel may
    move; the penalty only controls the total. */
 const PELT_MAX_CANDIDATES = 4096;
-function mergePelt(data, w, h, o, painter) {
+function mergePelt(data, w, h, o, weights, painter) {
   const { alphaThreshold, short, lambda } = o;
   const total = w * h;
 
@@ -584,9 +666,9 @@ function mergePelt(data, w, h, o, painter) {
   for (let i = 0; i < total; i++) {
     if (data[i * 4 + 3] < alphaThreshold) continue;
     const c = (data[i * 4] << 16) | (data[i * 4 + 1] << 8) | data[i * 4 + 2];
-    if (c === color) { count++; continue; }
+    if (c === color) { count += weights[i]; continue; }
     close();
-    first = i; count = 1; color = c;
+    first = i; count = weights[i]; color = c;
   }
   close();
   const cost = (s, t) => {
@@ -1096,7 +1178,7 @@ function stamp(d) {
    silently hands back the previous result. The caller uses it too, to know
    whether a run will redo that stage or coast on the memo. */
 function pixelKey(w, h, o) {
-  return [w, h, o.alphaThreshold, o.short, o.limit, o.lambda, o.glyph].join("/");
+  return [w, h, o.alphaThreshold, o.short, o.limit, o.lambda, o.flat, o.glyph].join("/");
 }
 
 function convert(data, w, h, o, memo) {
@@ -1211,7 +1293,8 @@ function opts() {
     pixelsPerStud: pps,
     alphaThreshold: +$("alpha").value,
     short: $("hex4").checked,
-    lambda: lambdaOf(+$("lam").value),
+    lambda: penalty(),
+    flat: Math.min(4, Math.max(0, parseFloat($("flat").value) || 0)),
     limit: Math.max(100, +$("limit").value || 32768),
     baseX: +$("baseX").value || 0,
     // a sticker is drawn on the plane of the bricks' back instead of their front
@@ -1362,7 +1445,7 @@ function doRun() {
       if (spent > 40) state.perPixel = spent / (w * h);   // only a real run tells us much
       const n = state.result.outside;
       setMessage(n
-        ? n + " of " + state.result.anchors.length + " anchors could not fit inside the picture and " +
+        ? n + " of " + state.result.anchors.length + " text bricks could not fit inside the picture and " +
           "stick out past its edge. The image still shows correctly; only the invisible bricks are outside. " +
           "Lower pixels per stud, or make the picture bigger, to give them room."
         : "", "warn");
@@ -1376,9 +1459,9 @@ function doRun() {
   }
 }
 
-/* Average color error, in OKLab times 100. Around 2 is the smallest difference
-   people notice, but an average hides pixels well past it, so warn earlier. */
-const ERR_WARN = 1, ERR_BAD = 3;
+/* Average color error, in OKLab times 100, with flat areas counting more. Set by
+   eye: streaks start to show around the first, and are plain by the second. */
+const ERR_WARN = 0.6, ERR_BAD = 1.5;
 function clearError() {
   $("sAvg").textContent = "-";
   $("sAvg").className = $("sMax").textContent = "";
@@ -1590,9 +1673,13 @@ $("downReset").addEventListener("click", () => {
    logarithmic; it is in squared dE per pixel per run, so at 100 a new tag is
    worth opening if it saves a hundred pixels a dE of 1. */
 const lambdaOf = q => Math.pow(10, (100 - q) / 20 - 1);
+const qualityOf = l => Math.min(100, Math.max(0, Math.round(100 - 20 * (Math.log10(l) + 1))));
+function penalty() {
+  const l = parseFloat($("penalty").value);
+  return l >= 0 ? l : lambdaOf(+$("lam").value);
+}
 function showLamLabel() {
-  const l = lambdaOf(+$("lam").value);
-  $("lamOut").textContent = +$("lam").value >= 100 ? "best" : l < 1 ? l.toFixed(2) : Math.round(l);
+  $("lamOut").textContent = +$("lam").value >= 100 ? "best" : $("lam").value;
 }
 /* Unlit, graffiti and plastic ignore the intensity, and the graffiti settings
    only mean anything to the graffiti material. */
@@ -1615,7 +1702,15 @@ $("material").addEventListener("change", showSlider);
 $("slider").addEventListener("input", showSlider);
 wheelable("slider", showSlider, 1);
 showMaterial();
-const showLam = () => { showLamLabel(); run(); };
+const showLam = () => {
+  $("penalty").value = +lambdaOf(+$("lam").value).toPrecision(3);
+  showLamLabel(); run();
+};
+$("penalty").addEventListener("input", () => {
+  $("lam").value = qualityOf(penalty());
+  showLamLabel(); run();
+});
+$("flat").addEventListener("input", run);
 $("lam").addEventListener("input", showLam);
 wheelable("lam", showLam, 1);
 showLamLabel();
