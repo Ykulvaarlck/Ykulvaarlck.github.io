@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "1.24.0";</script>
+<script>var IMG2BRZ_VERSION = "1.25.0";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -49,7 +49,8 @@ h1 span{color:var(--main-hover)}
 main{display:grid; grid-template-columns:400px minmax(0,1fr); gap:16px; padding:16px; align-items:start}
 /* options on the left, as the game opens its menus on the left of the screen */
 #settings{grid-column:1; grid-row:1}
-#left{grid-column:2; grid-row:1; display:flex; flex-direction:column; gap:16px; min-width:0}
+/* the image stays in view while the options scroll past it */
+#left{grid-column:2; grid-row:1; display:flex; flex-direction:column; gap:16px; min-width:0; position:sticky; top:16px}
 
 @media (max-width:940px){
   main{grid-template-columns:minmax(0,1fr)}
