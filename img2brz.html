@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "1.19.0";</script>
+<script>var IMG2BRZ_VERSION = "1.19.1";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -182,6 +182,17 @@ hr.split{border:0; border-top:2px solid var(--el-header); margin:12px 0 8px}
 .warnicon:hover{background:var(--warn-hover)}
 .warnicon:active{background:var(--warn-pressed); padding:0}
 .warnicon[hidden]{display:none}
+.tip{
+  position:fixed; z-index:20; width:270px; max-width:calc(100vw - 16px); padding:14px;
+  background:var(--bg-header); border:2px solid var(--warn); border-radius:var(--r-md); box-shadow:0 6px 24px #000a;
+}
+.tip[hidden]{display:none}
+.tip strong{font-size:18px; color:var(--warn)}
+.tip p{margin:4px 0 0}
+.tip .hint{color:var(--boring-fg); font-size:13px; font-weight:400}
+.tip button{width:100%; margin-top:12px; background:var(--warn); color:#fff}
+.tip button:hover{background:var(--warn-hover)}
+.tip button:active{background:var(--warn-pressed)}
 .legend{display:flex; gap:12px; flex-wrap:wrap; color:var(--boring-fg); font-size:13px; margin-top:8px}
 .legend[hidden]{display:none}
 .swatch{display:inline-block; width:10px; height:10px; vertical-align:-1px; margin-right:4px; border-radius:3px}
@@ -276,7 +287,7 @@ kbd{font-family:var(--font); background:var(--el); color:#fff; border-radius:4px
       <div class="row">
         <label for="pps">Pixels per stud</label>
         <span style="display:flex; gap:6px; align-items:center">
-          <button class="warnicon" id="ppsWarn" aria-label="Fix text size" hidden>!</button>
+          <button class="warnicon" id="ppsWarn" aria-label="Text too small" aria-expanded="false" aria-controls="ppsTip" hidden>!</button>
           <input type="number" id="pps" min="1" step="1" value="5" style="width:92px">
         </span>
       </div>
@@ -398,6 +409,14 @@ to save one color tag. Higher merges more.">Quality</abbr> <span class="hint" id
   </section>
 
 </main>
+
+<!-- outside the panels, which clip whatever overflows them -->
+<div id="ppsTip" class="tip" role="group" aria-label="Text too small" hidden>
+  <strong>Text too small</strong>
+  <p>Deleting a brick and undoing it will break the image.</p>
+  <p class="hint" id="ppsTipSize"></p>
+  <button id="ppsFix"></button>
+</div>
 
 
 <script>
@@ -1230,7 +1249,7 @@ $("clear").addEventListener("click", () => {
   $("stage").classList.remove("on");
   $("drop").style.display = "flex";
   $("save").disabled = true;
-  setMessage("", ""); $("ppsWarn").hidden = true;
+  setMessage("", ""); $("ppsWarn").hidden = true; showTip(false);
   ["sRes", "sStuds", "sBricks", "sChars", "sTags", "sErr"].forEach(id => $(id).textContent = "-");
 });
 
@@ -1316,7 +1335,7 @@ function stats() {
   $("sRes").textContent = state.w + " x " + state.h + " px";
   $("sStuds").textContent = fmt(state.w / o.pixelsPerStud) + " x " + fmt(state.h / o.pixelsPerStud) + " studs";
   if (!r) { ["sBricks", "sChars", "sTags", "sErr"].forEach(id => $(id).textContent = "-");
-    $("ppsWarn").hidden = true; $("save").disabled = true; return; }
+    $("ppsWarn").hidden = true; showTip(false); $("save").disabled = true; return; }
   const total = r.chunks.reduce((a, c) => a + c.len, 0);
   $("sBricks").textContent = r.chunks.length.toLocaleString();
   $("sChars").textContent = total.toLocaleString();
@@ -1344,25 +1363,71 @@ function checkTextSize(r, o) {
   const size = o.lineHeight * r.scale;
   const icon = $("ppsWarn");
   icon.hidden = !tooSmall(size);
-  // a title runs as wide as its longest line, so break it up by hand
-  icon.title = icon.hidden ? "" :
-    "Text size is " + (Math.round(size * 10000) / 10000) + "cm, under the " +
-    MIN_TEXT_CM + "cm\nthe game handles reliably.\n\n" +
-    "It draws correctly, but deleting a brick\nand undoing that breaks the display.\n\n" +
-    "Click to downsample just enough to fix it.";
+  if (icon.hidden) { showTip(false); return; }
+  $("ppsTipSize").textContent = "Text is " + +size.toPrecision(3) + "cm, the minimum is " + MIN_TEXT_CM + "cm.";
+  $("ppsFix").textContent = "Downsample by " + fixingFactor();
 }
 /* The smallest whole downsample factor that brings the text back over the
    limit, at the size the picture has now. */
-function fixTextSize() {
-  if (!state.bitmap) return;
+function fixingFactor() {
   const w = studsIn("wStuds") ?? state.resW / state.pps;
   const cmPerPixel = resW => 10 * w / resW;
   let k = 1;
   while (k < state.bitmap.width &&
          tooSmall(opts().lineHeight * cmPerPixel(Math.round(state.bitmap.width / k)) / 2)) k++;
-  $("down").value = k;
+  return k;
+}
+function fixTextSize() {
+  if (!state.bitmap) return;
+  $("down").value = fixingFactor();
   applyFactor();
   showFactor();
+  showTip(false);
+}
+
+/* The warning's popup. A mouse opens it by hovering, and it stays while the
+   pointer is on it; a click pins it open, which is also how touch and the
+   keyboard get to it. */
+let tipPinned = false, tipTimer = 0;
+function showTip(on) {
+  clearTimeout(tipTimer);
+  const tip = $("ppsTip"), icon = $("ppsWarn");
+  if (!on) tipPinned = false;
+  tip.hidden = !on;
+  icon.setAttribute("aria-expanded", on);
+  if (!on) return;
+  // beside the icon when there is room past the panel, otherwise under it
+  const a = icon.getBoundingClientRect(), t = tip.getBoundingClientRect();
+  const edge = icon.closest(".panel").getBoundingClientRect().right + 8;
+  const beside = edge + t.width + 8 <= window.innerWidth;
+  const x = beside ? edge : a.right - t.width;
+  const y = beside ? a.top + a.height / 2 - t.height / 2 : a.bottom + 8;
+  tip.style.left = clamp(x, 8, window.innerWidth - t.width - 8) + "px";
+  tip.style.top = clamp(y, 8, Math.max(8, window.innerHeight - t.height - 8)) + "px";
+}
+{
+  const icon = $("ppsWarn"), tip = $("ppsTip");
+  for (const el of [icon, tip]) {
+    el.addEventListener("pointerenter", e => {
+      if (e.pointerType !== "mouse") return;
+      clearTimeout(tipTimer);
+      if (tip.hidden) showTip(true);
+    });
+    el.addEventListener("pointerleave", e => {
+      // slow enough to cross the gap between the icon and the popup
+      if (e.pointerType === "mouse" && !tipPinned) tipTimer = setTimeout(() => showTip(false), 500);
+    });
+  }
+  icon.addEventListener("click", () => {
+    if (tipPinned) showTip(false);
+    else { showTip(true); tipPinned = true; }
+  });
+  document.addEventListener("pointerdown", e => {
+    if (!tip.hidden && !tip.contains(e.target) && !icon.contains(e.target)) showTip(false);
+  });
+  document.addEventListener("keydown", e => { if (e.key === "Escape") showTip(false); });
+  window.addEventListener("scroll", () => showTip(false), { passive: true });
+  window.addEventListener("resize", () => showTip(false));
 }
 
 /* ---- preview */
@@ -1554,7 +1619,7 @@ $("down").addEventListener("input", applyFactor);
 // on blur or enter each field catches up with whatever the state settled on
 $("pps").addEventListener("change", () => { $("pps").value = +state.pps.toFixed(4); });
 $("down").addEventListener("change", showFactor);
-$("ppsWarn").addEventListener("click", fixTextSize);
+$("ppsFix").addEventListener("click", fixTextSize);
 $("downReset").addEventListener("click", () => {
   if (!state.bitmap) return;
   $("down").value = 1;
