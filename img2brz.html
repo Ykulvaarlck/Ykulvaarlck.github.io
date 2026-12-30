@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "1.17.1";</script>
+<script>var IMG2BRZ_VERSION = "1.18.0";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -175,10 +175,12 @@ dl.stats > dt:nth-of-type(even), dl.stats > dt:nth-of-type(even) + dd{background
 details{margin:0}
 hr.split{border:0; border-top:2px solid var(--el-header); margin:12px 0 8px}
 .warnicon{
-  display:inline-flex; align-items:center; justify-content:center; cursor:help;
-  width:20px; height:20px; border-radius:6px; background:var(--warn); color:#fff;
-  font-size:13px; font-weight:700; line-height:1;
+  display:inline-flex; align-items:center; justify-content:center; cursor:pointer;
+  width:28px; height:28px; padding:0; border-radius:6px; background:var(--warn); color:#fff;
+  font-size:17px; font-weight:700; line-height:1;
 }
+.warnicon:hover{background:var(--warn-hover)}
+.warnicon:active{background:var(--warn-pressed); padding:0}
 .warnicon[hidden]{display:none}
 .legend{display:flex; gap:12px; flex-wrap:wrap; color:var(--boring-fg); font-size:13px; margin-top:8px}
 .legend[hidden]{display:none}
@@ -274,7 +276,7 @@ kbd{font-family:var(--font); background:var(--el); color:#fff; border-radius:4px
       <div class="row">
         <label for="pps">Pixels per stud</label>
         <span style="display:flex; gap:6px; align-items:center">
-          <span class="warnicon" id="ppsWarn" role="img" hidden>!</span>
+          <button class="warnicon" id="ppsWarn" aria-label="Fix text size" hidden>!</button>
           <input type="number" id="pps" min="1" step="1" value="5" style="width:92px">
         </span>
       </div>
@@ -1321,16 +1323,30 @@ function note(id, text, kind) {
    brick and undoing it leaves the display broken. It rides on the field that
    causes it rather than taking a message box of its own. */
 const MIN_TEXT_CM = 0.1;
+const tooSmall = size => size < MIN_TEXT_CM - 1e-9;   // the exact limit is fine
 function checkTextSize(r, o) {
   const size = o.lineHeight * r.scale;
   const icon = $("ppsWarn");
-  icon.hidden = !(size < MIN_TEXT_CM);
+  icon.hidden = !tooSmall(size);
   // a title runs as wide as its longest line, so break it up by hand
   icon.title = icon.hidden ? "" :
     "Text size is " + (Math.round(size * 10000) / 10000) + "cm, under the " +
     MIN_TEXT_CM + "cm\nthe game handles reliably.\n\n" +
     "It draws correctly, but deleting a brick\nand undoing that breaks the display.\n\n" +
-    "Lower pixels per stud.";
+    "Click to downsample just enough to fix it.";
+}
+/* The smallest whole downsample factor that brings the text back over the
+   limit, at the size the picture has now. */
+function fixTextSize() {
+  if (!state.bitmap) return;
+  const w = studsIn("wStuds") ?? state.resW / state.pps;
+  const cmPerPixel = resW => 10 * w / resW;
+  let k = 1;
+  while (k < state.bitmap.width &&
+         tooSmall(opts().lineHeight * cmPerPixel(Math.round(state.bitmap.width / k)) / 2)) k++;
+  $("down").value = k;
+  applyFactor();
+  showFactor();
 }
 
 /* ---- preview */
@@ -1522,6 +1538,7 @@ $("down").addEventListener("input", applyFactor);
 // on blur or enter each field catches up with whatever the state settled on
 $("pps").addEventListener("change", () => { $("pps").value = +state.pps.toFixed(4); });
 $("down").addEventListener("change", showFactor);
+$("ppsWarn").addEventListener("click", fixTextSize);
 $("downReset").addEventListener("click", () => {
   if (!state.bitmap) return;
   $("down").value = 1;
