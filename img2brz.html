@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "1.30.2";</script>
+<script>var IMG2BRZ_VERSION = "1.30.3";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1412,6 +1412,10 @@ function clearError() {
 function fmt(v) { return (Math.round(v * 100) / 100).toString(); }
 
 function setMessage(text, kind) {
+  if (!text && !writer()) {      // nothing else to say, and saving can't work
+    text = "brs-js did not load from the CDN, so saving will not work. Reload with a connection.";
+    kind = "bad";
+  }
   const box = $("msg");
   box.innerHTML = "";
   if (!text) return;
@@ -1804,9 +1808,7 @@ showMaterial();
 showQualityLabel();
 $("ver").textContent = "v" + VERSION;
 
-window.addEventListener("load", () => {
-  if (!writer()) setMessage("brs-js did not load from the CDN, so saving will not work. Reload with a connection.", "bad");
-});
+window.addEventListener("load", () => setMessage("", ""));
 </script>
 </body>
 </html>
