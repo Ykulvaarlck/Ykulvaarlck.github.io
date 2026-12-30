@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "2.1.1";</script>
+<script>var IMG2BRZ_VERSION = "2.1.2";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -397,7 +397,10 @@ Higher protects flat areas more, and gives up busy ones sooner.">Flatness weight
 const SPACE = " ";        // one transparent pixel
 const HYPHEN = "-";       // one opaque pixel
 const BLOCK = "\u2588";   // full block, the same for very large pixels
-const BR = "\r";          // the game turns \n into \r\n, so \r alone costs one char
+/* The game turns any newline into this when text goes through one of its text
+   fields. Writing it from the start keeps copied text from growing past the
+   limit and getting cut off. */
+const BR = "\r\n";
 const MICRO_HALF = 1;     // a 0.2x0.2x0.2 micro is 2cm across, so 1cm each way
 const STUD_CM = 10;
 
@@ -715,8 +718,8 @@ function encode(cells, palette, rowEnd, w, h, limit, short, glyph) {
 
   for (let y = 0; y < h; y++) {
     if (!freshRow) {
-      if (ch.len + 1 > limit) { open(y, 0); freshRow = true; }
-      else { ch.text += BR; ch.len++; }
+      if (ch.len + BR.length > limit) { open(y, 0); freshRow = true; }
+      else { ch.text += BR; ch.len += BR.length; }
     }
     const base = y * w;
     const end = rowEnd[y];
