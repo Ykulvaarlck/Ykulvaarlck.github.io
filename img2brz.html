@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "1.25.0";</script>
+<script>var IMG2BRZ_VERSION = "1.26.0";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -154,9 +154,6 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none; width:18px; hei
 input[type=range]::-moz-range-thumb{width:18px; height:24px; border-radius:6px; background:var(--el-hover); border:0}
 input[type=range]:hover::-webkit-slider-thumb{background:#7d8fae}
 input[type=range]:disabled{opacity:.5; cursor:default}
-.seg{display:inline-flex; gap:2px; background:var(--el-pressed); border-radius:var(--r-sm); padding:2px}
-.seg button{height:28px; border-radius:6px; background:transparent}
-.seg button[aria-pressed=true]{background:var(--info); color:#fff}
 dl.stats{display:grid; grid-template-columns:auto 1fr; gap:4px 14px; margin:0}
 dl.stats dt{color:var(--boring-fg)}
 dl.stats dd{margin:0; text-align:right; font-variant-numeric:tabular-nums; color:#fff}
@@ -168,9 +165,6 @@ dl.stats > dt:nth-of-type(even), dl.stats > dt:nth-of-type(even) + dd{background
 .note.bad{border-color:var(--error)}
 details{margin:0}
 hr.split{border:0; border-top:2px solid var(--el-header); margin:12px 0 8px}
-.legend{display:flex; gap:12px; flex-wrap:wrap; color:var(--boring-fg); font-size:13px; margin-top:8px}
-.legend[hidden]{display:none}
-.swatch{display:inline-block; width:10px; height:10px; vertical-align:-1px; margin-right:4px; border-radius:3px}
 .notes p{margin:0 0 10px; max-width:78ch; color:var(--text); font-weight:400; font-size:15px; line-height:1.45}
 .notes p:last-child{margin-bottom:0}
 abbr{text-decoration:underline dotted; text-underline-offset:3px; cursor:help}
@@ -195,10 +189,6 @@ kbd{font-family:var(--font); background:var(--el); color:#fff; border-radius:4px
       </div>
       <div id="stage">
         <div class="bar" style="margin:0 0 10px">
-          <span class="seg" role="group" aria-label="Preview mode">
-            <button id="mPix" aria-pressed="true">Pixels</button>
-            <button id="mChunk" aria-pressed="false">Chunks</button>
-          </span>
           <button class="ghost" id="zoomOut" aria-label="Zoom out">-</button>
           <span id="zoomLabel" style="min-width:4ch;text-align:center">1x</span>
           <button class="ghost" id="zoomIn" aria-label="Zoom in">+</button>
@@ -210,10 +200,6 @@ kbd{font-family:var(--font); background:var(--el); color:#fff; border-radius:4px
           <div id="busy" hidden><span class="ring"></span>Working</div>
         </div>
         <div class="bar"><span id="fileName" style="color:var(--muted)"></span></div>
-        <div class="legend" id="legend" hidden>
-          <span><i class="swatch" style="background:#0f7d74"></i>chunk boundary</span>
-          <span><i class="swatch" style="background:#a8560f"></i>anchor brick</span>
-        </div>
       </div>
     </div>
   </section>
@@ -678,7 +664,7 @@ function encode(cells, palette, rowEnd, w, h, limit, short, glyph) {
         ". Raise the downsample factor to resample it smaller."
       );
     }
-    ch = { startRow: row, startCol: col, endRow: row, endCol: col, text: "", len: 0, color: -1 };
+    ch = { startRow: row, text: "", len: 0, color: -1 };
     if (col > 0) { ch.text = EM.repeat(col); ch.len = col * GLYPH_BYTES; }
     chunks.push(ch);
     return ch;
@@ -707,7 +693,6 @@ function encode(cells, palette, rowEnd, w, h, limit, short, glyph) {
       if (c >= 0 && c !== ch.color) { ch.color = c; tags++; }
       x++;
     }
-    ch.endRow = y; ch.endCol = end;
     freshRow = false;
   }
 
@@ -857,7 +842,6 @@ function planAnchors(chunks, opts) {
         Z: round4(baseZ || 0),        // a flat nudge out of the face, unscaled
       },
       chunk: c,
-      cell: [(2 * col + MICRO_HALF) / px, (2 * r + MICRO_HALF) / px],   // in image pixels
     });
   }
 
@@ -1147,7 +1131,7 @@ if (typeof module !== "undefined") {
 const $ = id => document.getElementById(id);
 const state = {
   bitmap: null, name: "image", data: null, w: 0, h: 0,
-  result: null, zoom: 1, mode: "pixels", showOriginal: false,
+  result: null, zoom: 1, showOriginal: false,
   factor: 1,       // the downsample asked for, which rounding may not grant exactly
   perPixel: 3e-3,  // ms per pixel, replaced by the first real measurement
   runToken: 0,
@@ -1428,8 +1412,7 @@ function paint() {
   const ctx = cv.getContext("2d");
   ctx.imageSmoothingEnabled = false;
 
-  /* Held down, the source goes up at the same size for comparison. No
-     overlays over it: it is the thing being compared against. */
+  /* Held down, the source goes up at the same size for comparison. */
   if (state.showOriginal && state.bitmap) {
     ctx.imageSmoothingEnabled = true;
     ctx.clearRect(0, 0, cv.width, cv.height);
@@ -1455,23 +1438,6 @@ function paint() {
   sctx.putImageData(img, 0, 0);
   ctx.clearRect(0, 0, cv.width, cv.height);
   ctx.drawImage(src, 0, 0, cv.width, cv.height);
-
-  const showChunks = state.mode === "chunks" && state.result;
-  $("legend").hidden = !showChunks;
-  if (!showChunks) return;
-
-  ctx.globalAlpha = 0.5;
-  for (const a of state.result.anchors) {
-    const c = a.chunk;
-    ctx.fillStyle = "#0f7d74";
-    ctx.fillRect(0, c.startRow * z, cv.width, Math.max(1, z * 0.12));
-    ctx.fillRect(c.startCol * z, c.startRow * z, Math.max(2, z), Math.max(2, z));
-  }
-  ctx.globalAlpha = 1;
-  ctx.fillStyle = "#a8560f";
-  for (const a of state.result.anchors) {
-    ctx.fillRect(a.cell[0] * z - 1, a.cell[1] * z - 1, Math.max(2, z), Math.max(2, z));
-  }
 }
 
 /* A hold, not a toggle: it shows the source only while it is held. */
@@ -1512,14 +1478,6 @@ function paint() {
   window.addEventListener("blur", () => state.showOriginal && hold(false));
 }
 
-$("mPix").addEventListener("click", () => setMode("pixels"));
-$("mChunk").addEventListener("click", () => setMode("chunks"));
-function setMode(m) {
-  state.mode = m;
-  $("mPix").setAttribute("aria-pressed", m === "pixels");
-  $("mChunk").setAttribute("aria-pressed", m === "chunks");
-  paint();
-}
 $("zoomIn").addEventListener("click", () => { state.zoom = Math.min(16, state.zoom * 2); $("zoomLabel").textContent = state.zoom + "x"; paint(); });
 $("zoomOut").addEventListener("click", () => { state.zoom = Math.max(0.25, state.zoom / 2); $("zoomLabel").textContent = state.zoom + "x"; paint(); });
 
