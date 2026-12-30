@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "1.23.0";</script>
+<script>var IMG2BRZ_VERSION = "1.23.1";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -55,23 +55,13 @@ main{display:grid; grid-template-columns:400px minmax(0,1fr); gap:16px; padding:
   main{grid-template-columns:minmax(0,1fr)}
   #settings,#left{grid-column:auto; grid-row:auto}
   #left{display:contents}
-  #work{order:1} #settings{order:2} .output{order:3} .notes{order:4}
+  #work{order:1} #settings{order:2} .notes{order:3}
 }
 .panel{background:var(--bg-primary); border-radius:var(--r-md); padding:0 14px 14px; overflow:hidden}
 .panel + .panel{margin-top:16px}
 #left > .panel{margin-top:0}
 /* what matters on the left, the technical numbers on the right; stacked with
    a rule between them where the panel is too narrow for two columns */
-.output{container-type:inline-size}
-.statcols{display:grid; grid-template-columns:1fr 1fr}
-.statcols > dl{align-content:start}
-.statcols > dl:first-child{padding-right:20px}
-.statcols > dl + dl{padding-left:20px; border-left:2px solid var(--el-header)}
-@container (max-width:560px){
-  .statcols{grid-template-columns:1fr}
-  .statcols > dl:first-child{padding-right:0}
-  .statcols > dl + dl{padding:10px 0 0; border-left:0; border-top:2px solid var(--el-header); margin-top:10px}
-}
 /* the heading is the header band across the top of the panel */
 .panel h2, .panel details > summary{
   font-family:var(--font); font-size:18px; font-weight:700; letter-spacing:.04em; text-transform:uppercase;
@@ -225,24 +215,6 @@ kbd{font-family:var(--font); background:var(--el); color:#fff; border-radius:4px
     </div>
   </section>
 
-    <div class="panel output">
-      <h2>Output</h2>
-      <div class="statcols">
-      <dl class="stats">
-        <dt>Resolution</dt><dd id="sRes">-</dd>
-        <dt>Dimensions</dt><dd id="sStuds">-</dd>
-        <dt>Text bricks</dt><dd id="sBricks">-</dd>
-      </dl>
-      <dl class="stats">
-        <dt>Bytes</dt><dd id="sChars">-</dd>
-        <dt><abbr title="How many times the color changes. Each one costs
-16 bytes, or 13 with short color tags.">Color tags</abbr></dt><dd id="sTags">-</dd>
-        <dt><abbr title="Euclidean distance in OKLab, times 100">Color error</abbr> (<abbr title="RMS (root mean square)">avg</abbr> / max)</dt><dd id="sErr">-</dd>
-      </dl>
-      </div>
-      <div id="msg"></div>
-      <div style="margin-top:12px"><button class="primary" id="save" disabled>Save .brz</button></div>
-    </div>
   <div class="panel notes">
     <details>
     <summary><h2>How it works</h2></summary>
@@ -334,6 +306,24 @@ to save one color tag. Higher merges more.">Quality</abbr> <span class="hint" id
         <input type="number" id="gLayer" min="0" max="255" step="1" value="0">
       </div>
 
+    </div>
+
+    <div class="panel output">
+      <h2>Output</h2>
+      <dl class="stats">
+        <dt>Resolution</dt><dd id="sRes">-</dd>
+        <dt>Dimensions</dt><dd id="sStuds">-</dd>
+        <dt>Text bricks</dt><dd id="sBricks">-</dd>
+      </dl>
+      <hr class="split">
+      <dl class="stats">
+        <dt>Bytes</dt><dd id="sChars">-</dd>
+        <dt><abbr title="How many times the color changes. Each one costs
+16 bytes, or 13 with short color tags.">Color tags</abbr></dt><dd id="sTags">-</dd>
+        <dt><abbr title="Euclidean distance in OKLab, times 100">Color error</abbr> (<abbr title="RMS (root mean square)">avg</abbr> / max)</dt><dd id="sErr">-</dd>
+      </dl>
+      <div id="msg"></div>
+      <div style="margin-top:12px"><button class="primary" id="save" disabled>Save .brz</button></div>
     </div>
 
     <div class="panel">
