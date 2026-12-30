@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "1.21.0";</script>
+<script>var IMG2BRZ_VERSION = "1.22.0";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -760,6 +760,26 @@ const GAME_VERSION = "CL15526";
    belongs to.
 
    In-plane coordinates: u runs right along the text, v runs up. */
+/* Micros can't overlap, but six micro wedges share one 2cm cube without
+   touching, and together they fill it exactly. Each is turned so its text
+   reads upright on the same plane a plain micro's does, so an anchor's offset
+   doesn't depend on which of these carries it. The last two only get there
+   with their text turned by 180 degrees, so they come last. */
+const MICRO = { asset: 0, direction: 4, rotation: 3, face: 1, turn: 0 };
+const WEDGES = [
+  { asset: 1, direction: 4, rotation: 1, face: 0, turn: 0 },
+  { asset: 1, direction: 2, rotation: 0, face: 4, turn: 0 },
+  { asset: 1, direction: 3, rotation: 2, face: 5, turn: 0 },
+  { asset: 2, direction: 4, rotation: 3, face: 1, turn: 0 },
+  { asset: 1, direction: 5, rotation: 3, face: 1, turn: 180 },
+  { asset: 2, direction: 2, rotation: 2, face: 4, turn: 180 },
+];
+const BRICK_ASSETS = [
+  "PB_DefaultMicroBrick",
+  "PB_DefaultMicroWedgeHalfInnerCornerInverted",
+  "PB_DefaultMicroWedgeHalfInnerCorner",
+];
+
 /* One anchor micro per component, laid out on a 2cm grid over the picture.
 
    The old rule put each anchor where its own text starts and shoved it aside
@@ -810,16 +830,20 @@ function planAnchors(chunks, opts) {
   const out = [];
   let outside = 0;
 
-  const cells = rows * cols;
+  // share cubes only once there are more anchors than cubes
+  const perCube = Math.min(WEDGES.length, Math.max(1, Math.ceil(n / (rows * cols))));
+  const wide = cols * perCube;                        // anchors per row of cubes
+  const cells = rows * wide;
+  const inCube = new Map();
   let prev = -1;
   for (let i = 0; i < n; i++) {
     const c = chunks[i];
     const want = rows <= 1 ? 0
       : Math.min(rows - 1, Math.round((c.startRow / h) * (rows - 1)));
     const seat = Math.max(i, cells - n + i);          // packed against the end
-    const at = Math.min(Math.max(want * cols, prev + 1), seat);
+    const at = Math.min(Math.max(want * wide, prev + 1), seat);
     prev = at;
-    const r = (at / cols) | 0, col = at - r * cols;
+    const r = (at / wide) | 0, col = ((at - r * wide) / perCube) | 0;
     const x = 2 * col + MICRO_HALF;                   // right runs along +X
     const z = v0 - 2 * r - MICRO_HALF;
     taken.add(x + "," + z);
@@ -827,6 +851,9 @@ function planAnchors(chunks, opts) {
 
     /* Where the text has to start against where this brick's top left corner
        is. Both sit on the grid, so these come out exact. */
+    const key = x + "," + z;
+    if (!inCube.has(key)) inCube.set(key, []);
+    inCube.get(key).push(out.length);
     out.push({
       position: [x, planeY, z],
       offset: {
@@ -838,6 +865,10 @@ function planAnchors(chunks, opts) {
       cell: [(2 * col + MICRO_HALF) / px, (2 * r + MICRO_HALF) / px],   // in image pixels
     });
   }
+
+  for (const ids of inCube.values()) ids.forEach((id, k) => {
+    out[id].brick = ids.length > 1 ? WEDGES[k] : MICRO;
+  });
 
   /* Markers filling in what the anchors leave, so the bricks' bounding box
      covers the whole picture rather than just their column. Right is +X and
@@ -930,11 +961,11 @@ function buildSave(anchors, opts) {
   const textSize = scale * lineHeight;   // lineHeight is quoted at 1x
 
   const bricks = anchors.map(a => ({
-    asset_name_index: 0,
+    asset_name_index: a.brick.asset,
     size: [MICRO_HALF, MICRO_HALF, MICRO_HALF],
     position: a.position,
-    direction: 4,       // brick up is world +Z
-    rotation: 3,        // the calibrated clipboard turned to read along +X
+    direction: a.brick.direction,
+    rotation: a.brick.rotation,
     collision: visibleAnchors
       ? { player: true, weapon: true, interaction: true, tool: true, physics: true }
       : { player: false, weapon: false, interaction: false, tool: false, physics: false },
@@ -947,7 +978,7 @@ function buildSave(anchors, opts) {
       data: {
         Text: a.chunk.text,
         Font: 0,
-        Rotation: 0,
+        Rotation: a.brick.turn,
         Skew: 0,
         Kerning: kerning,
         LineHeight: textSize,
@@ -965,7 +996,7 @@ function buildSave(anchors, opts) {
         GraffitiAngleLimit: graffitiAngle,
         GraffitiLayer: graffitiLayer,
         bEnabled: true,
-        Face: 1,          // the face the calibrated clipboard draws on
+        Face: a.brick.face,
         bAlignToWedge: false,
         bOverrideColor: true,
         Typeface: 0,
@@ -997,7 +1028,7 @@ function buildSave(anchors, opts) {
 
   const save = {
     description: "made with img2brz v" + VERSION,
-    brick_assets: ["PB_DefaultMicroBrick"],
+    brick_assets: BRICK_ASSETS,
     bricks,
   };
   const now = stamp(new Date());
@@ -1330,8 +1361,8 @@ function doRun() {
       if (spent > 40) state.perPixel = spent / (w * h);   // only a real run tells us much
       const n = state.result.outside;
       setMessage(n
-        ? n + " of " + state.result.anchors.length + " anchor micros could not fit inside the picture and " +
-          "stick out past its edge. The image still shows correctly; only the invisible micros are outside. " +
+        ? n + " of " + state.result.anchors.length + " anchors could not fit inside the picture and " +
+          "stick out past its edge. The image still shows correctly; only the invisible bricks are outside. " +
           "Lower pixels per stud, or make the picture bigger, to give them room."
         : "", "warn");
     } catch (err) {
