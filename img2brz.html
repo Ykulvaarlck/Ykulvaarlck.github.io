@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "1.19.1";</script>
+<script>var IMG2BRZ_VERSION = "1.19.2";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1365,7 +1365,9 @@ function checkTextSize(r, o) {
   icon.hidden = !tooSmall(size);
   if (icon.hidden) { showTip(false); return; }
   $("ppsTipSize").textContent = "Text is " + +size.toPrecision(3) + "cm, the minimum is " + MIN_TEXT_CM + "cm.";
-  $("ppsFix").textContent = "Downsample by " + fixingFactor();
+  $("ppsFix").textContent = $("smooth").checked
+    ? "Lower to " + fixingPps() + " px/stud"
+    : "Downsample by " + fixingFactor();
 }
 /* The smallest whole downsample factor that brings the text back over the
    limit, at the size the picture has now. */
@@ -1377,11 +1379,24 @@ function fixingFactor() {
          tooSmall(opts().lineHeight * cmPerPixel(Math.round(state.bitmap.width / k)) / 2)) k++;
   return k;
 }
+/* The highest whole density that keeps the text at the limit: one pixel is
+   10 / pps cm, and lineHeight is quoted for a pixel of 2cm. */
+function fixingPps() {
+  const most = 5 * opts().lineHeight / MIN_TEXT_CM;
+  return most < 1 ? +most.toPrecision(3) : Math.floor(most + 1e-9);
+}
+/* Smooth resampling takes any ratio well, so it loses as little as possible.
+   Hard pixels only survive a whole factor. */
 function fixTextSize() {
   if (!state.bitmap) return;
-  $("down").value = fixingFactor();
-  applyFactor();
-  showFactor();
+  if ($("smooth").checked) {
+    $("pps").value = fixingPps();
+    applyPps();
+  } else {
+    $("down").value = fixingFactor();
+    applyFactor();
+    showFactor();
+  }
   showTip(false);
 }
 
