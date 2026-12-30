@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "1.30.0";</script>
+<script>var IMG2BRZ_VERSION = "1.30.1";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -40,11 +40,10 @@
 html,body{margin:0;padding:0}
 body{background:var(--bg-secondary); color:var(--text); font-family:var(--font); font-weight:700; font-size:15px; line-height:1.35}
 a{color:var(--info)}
-header{background:var(--bg-header); padding:14px 22px; display:flex; align-items:baseline; gap:16px; flex-wrap:wrap}
-h1{font-family:var(--font); font-weight:700; font-size:28px; margin:0; color:var(--title); letter-spacing:.01em;
+header{background:var(--bg-header); padding:8px 22px; display:flex; align-items:baseline; gap:10px}
+h1{font-family:var(--font); font-weight:700; font-size:28px; line-height:1; margin:0; color:var(--title); letter-spacing:.01em;
   text-shadow:-2px -2px 0 var(--outline),2px -2px 0 var(--outline),-2px 2px 0 var(--outline),2px 2px 0 var(--outline),0 2px 0 var(--outline),0 -2px 0 var(--outline),2px 0 0 var(--outline),-2px 0 0 var(--outline)}
 h1 span{color:var(--main-hover)}
-.brand{display:flex; flex-direction:column; gap:2px}
 .ver{font-size:12px; letter-spacing:.08em; color:var(--boring-fg)}
 main{display:grid; grid-template-columns:400px minmax(0,1fr); gap:16px; padding:16px; align-items:start}
 /* options on the left, as the game opens its menus on the left of the screen */
@@ -172,10 +171,8 @@ kbd{font-family:var(--font); background:var(--el); color:#fff; border-radius:4px
 </head>
 <body>
 <header>
-  <span class="brand">
-    <h1>img2<span>brz</span></h1>
-    <span class="ver" id="ver"></span>
-  </span>
+  <h1>img2<span>brz</span></h1>
+  <span class="ver" id="ver"></span>
 </header>
 
 <main>
