@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "1.30.1";</script>
+<script>var IMG2BRZ_VERSION = "1.30.2";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -427,20 +427,21 @@ function readCells(data, w, h, o) {
     for (let x = 0; x < w; x++) if (data[(y * w + x) * 4 + 3] >= alphaThreshold) end = x + 1;
     rowEnd[y] = end;
   }
-  const weights = flatWeights(data, w, h, alphaThreshold);
-  const painter = makePainter(data, w, alphaThreshold, short, weights, cells, palette, shown);
+  const lab = labOf(data);
+  const weights = flatWeights(data, lab, w, h, alphaThreshold);
+  const painter = makePainter(data, lab, alphaThreshold, short, weights, cells, palette, shown);
   // the reported error is always weighted at strength 1, so that results made
   // with different strengths can be compared
   const pull = o.flat === 1 ? weights : weights.map(v => Math.pow(v, o.flat));
-  mergePelt(data, w, h, o, pull, painter);
+  mergePelt(data, lab, w, h, o, pull, painter);
   return Object.assign({ cells, palette, rowEnd, shown }, painter.stats());
 }
 
 /* Turns a stretch of the reading order into one painted color, records what the
    tag was, and keeps the error tally. */
-function makePainter(data, w, alphaThreshold, short, weights, cells, palette, shown) {
+function makePainter(data, lab, alphaThreshold, short, weights, cells, palette, shown) {
   const hex = short ? hex3 : hex6;
-  const src = [0, 0, 0], plab = [0, 0, 0];
+  const plab = [0, 0, 0];
   let sumSq = 0, worst = 0, seen = 0;
   return {
     // from and to are raw pixel indices; transparent ones are skipped
@@ -453,9 +454,8 @@ function makePainter(data, w, alphaThreshold, short, weights, cells, palette, sh
         if (data[i * 4 + 3] < alphaThreshold) continue;
         cells[i] = idx;
         shown[i * 4] = r; shown[i * 4 + 1] = g; shown[i * 4 + 2] = b; shown[i * 4 + 3] = 255;
-        oklab(data[i * 4], data[i * 4 + 1], data[i * 4 + 2], src);
-        const a = src[0] - plab[0], b2 = src[1] - plab[1], c = src[2] - plab[2];
-        const e = a * a + b2 * b2 + c * c;
+        const dl = lab[i * 3] - plab[0], da = lab[i * 3 + 1] - plab[1], db = lab[i * 3 + 2] - plab[2];
+        const e = dl * dl + da * da + db * db;
         sumSq += e * weights[i]; if (e > worst) worst = e; seen += weights[i];
       }
     },
@@ -477,11 +477,11 @@ function makePainter(data, w, alphaThreshold, short, weights, cells, palette, sh
 const FLAT_GRID = 4, FLAT_REACH = 10, FLAT_RANK = 0.35;
 const WEIGHT_MIN = 0.12, WEIGHT_MAX = 10, WEIGHT_FALLOFF = 2.5;
 const weightsOf = new WeakMap();    // the slider redoes the merge, not this
-function flatWeights(data, w, h, alphaThreshold) {
+function flatWeights(data, lab, w, h, alphaThreshold) {
   const had = weightsOf.get(data);
   if (had && had.w === w && had.alphaThreshold === alphaThreshold) return had.weights;
 
-  const busy = busyGrid(colorSteps(data, w, h, alphaThreshold), w, h);
+  const busy = busyGrid(colorSteps(data, lab, w, h, alphaThreshold), w, h);
   const gw = Math.ceil(w / FLAT_GRID) + 1;
   const weights = new Float32Array(w * h);
   for (let y = 0; y < h; y++) {
@@ -499,25 +499,21 @@ function flatWeights(data, w, h, alphaThreshold) {
 
 /* How far each pixel's color is from its left and upper neighbors, averaged.
    Transparent pixels get -1. */
-function colorSteps(data, w, h, alphaThreshold) {
+function colorSteps(data, lab, w, h, alphaThreshold) {
   const solid = i => data[i * 4 + 3] >= alphaThreshold;
+  const distance = (i, j) => Math.sqrt(
+    (lab[i * 3] - lab[j * 3]) ** 2 +
+    (lab[i * 3 + 1] - lab[j * 3 + 1]) ** 2 +
+    (lab[i * 3 + 2] - lab[j * 3 + 2]) ** 2);
   const steps = new Float32Array(w * h).fill(-1);
-  let above = new Float64Array(w * 3), row = new Float64Array(w * 3);
-  const lab = [0, 0, 0];
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
-      const i = y * w + x, k = x * 3;
+      const i = y * w + x;
       if (!solid(i)) continue;
-      oklab(data[i * 4], data[i * 4 + 1], data[i * 4 + 2], lab);
-      row[k] = lab[0]; row[k + 1] = lab[1]; row[k + 2] = lab[2];
-      let sum = 0;
-      if (x && solid(i - 1)) sum += Math.sqrt(
-        (lab[0] - row[k - 3]) ** 2 + (lab[1] - row[k - 2]) ** 2 + (lab[2] - row[k - 1]) ** 2);
-      if (y && solid(i - w)) sum += Math.sqrt(
-        (lab[0] - above[k]) ** 2 + (lab[1] - above[k + 1]) ** 2 + (lab[2] - above[k + 2]) ** 2);
-      steps[i] = sum * 50;                         // average of the two, times 100
+      const left = x && solid(i - 1) ? distance(i, i - 1) : 0;
+      const up = y && solid(i - w) ? distance(i, i - w) : 0;
+      steps[i] = (left + up) * 50;                 // average of the two, times 100
     }
-    [above, row] = [row, above];
   }
   return steps;
 }
@@ -543,8 +539,8 @@ function busyGrid(steps, w, h) {
 }
 
 /* Merges the picture into runs of one color and paints them. */
-function mergePelt(data, w, h, o, weights, painter) {
-  const points = gatherPoints(data, w * h, o.alphaThreshold, weights);
+function mergePelt(data, lab, w, h, o, weights, painter) {
+  const points = gatherPoints(data, lab, w * h, o.alphaThreshold, weights);
   if (!points.n) return;
   // o.beta is for color error times 100, and what's summed here is squared
   const cuts = segment(points, Math.max(0, o.beta) / 1e4);
@@ -567,7 +563,7 @@ function mergePelt(data, w, h, o, weights, painter) {
 
    `at` is where each point starts. The rest are prefix sums over the points:
    weight, the three OKLab channels, and squared length. */
-function gatherPoints(data, total, alphaThreshold, weights) {
+function gatherPoints(data, lab, total, alphaThreshold, weights) {
   const rgb = i => (data[i * 4] << 16) | (data[i * 4 + 1] << 8) | data[i * 4 + 2];
   let n = 0;
   for (let i = 0, last = -1; i < total; i++) {
@@ -579,17 +575,16 @@ function gatherPoints(data, total, alphaThreshold, weights) {
   const at = new Int32Array(n), pN = new Float64Array(n + 1);
   const pL = new Float64Array(n + 1), pA = new Float64Array(n + 1);
   const pB = new Float64Array(n + 1), pQ = new Float64Array(n + 1);
-  const lab = [0, 0, 0];
   let k = 0, first = -1, weight = 0, color = -1;
   const close = () => {
     if (!weight) return;
-    oklab(color >> 16, (color >> 8) & 255, color & 255, lab);
+    const l = lab[first * 3], a = lab[first * 3 + 1], b = lab[first * 3 + 2];
     at[k] = first;
     pN[k + 1] = pN[k] + weight;
-    pL[k + 1] = pL[k] + weight * lab[0];
-    pA[k + 1] = pA[k] + weight * lab[1];
-    pB[k + 1] = pB[k] + weight * lab[2];
-    pQ[k + 1] = pQ[k] + weight * (lab[0] * lab[0] + lab[1] * lab[1] + lab[2] * lab[2]);
+    pL[k + 1] = pL[k] + weight * l;
+    pA[k + 1] = pA[k] + weight * a;
+    pB[k + 1] = pB[k] + weight * b;
+    pQ[k + 1] = pQ[k] + weight * (l * l + a * a + b * b);
     k++;
   };
   for (let i = 0; i < total; i++) {
@@ -1070,6 +1065,20 @@ function stamp(d) {
 
 
 /* ---------------- colors */
+
+/* Every pixel in OKLab, three numbers each. Kept for as long as the pixels are,
+   since moving a slider needs them again. */
+const labs = new WeakMap();
+function labOf(data) {
+  if (labs.has(data)) return labs.get(data);
+  const n = data.length / 4, all = new Float64Array(n * 3), lab = [0, 0, 0];
+  for (let i = 0; i < n; i++) {
+    oklab(data[i * 4], data[i * 4 + 1], data[i * 4 + 2], lab);
+    all[i * 3] = lab[0]; all[i * 3 + 1] = lab[1]; all[i * 3 + 2] = lab[2];
+  }
+  labs.set(data, all);
+  return all;
+}
 
 /* OKLab, for judging how far a pixel is being moved. Euclidean distance in it
    tracks perception well enough for nudges this small, and it costs three
