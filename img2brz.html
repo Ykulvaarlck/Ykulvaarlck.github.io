@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "1.17.0";</script>
+<script>var IMG2BRZ_VERSION = "1.17.1";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -240,7 +240,8 @@ kbd{font-family:var(--font); background:var(--el); color:#fff; border-radius:4px
       </dl>
       <dl class="stats">
         <dt>Bytes</dt><dd id="sChars">-</dd>
-        <dt>Color tags</dt><dd id="sTags">-</dd>
+        <dt><abbr title="How many times the color changes. Each one costs
+16 bytes, or 13 with short color tags.">Color tags</abbr></dt><dd id="sTags">-</dd>
         <dt><abbr title="Euclidean distance in OKLab, times 100">Color error</abbr> (<abbr title="RMS (root mean square)">avg</abbr> / max)</dt><dd id="sErr">-</dd>
       </dl>
       </div>
@@ -254,7 +255,7 @@ kbd{font-family:var(--font); background:var(--el); color:#fff; border-radius:4px
 
     <p>Pixels get turned into text components on bricks, packed on the left side of the prefab. They are placed approximately where the pixels themselves lie in-world. When the selected size is not a multiple of micro in size, the image slightly extends outside the prefab on the bottom and right sides. An invisible red brick is added as padding on the right, to make the prefab's size match the image's.</p>
 
-    <p>Lowering the quality merges adjacent pixels' colors, using fewer color tags and allowing you to save on bricks. The PELT algorithm is used to pick the best-looking way to do this, depending on the quality.</p>
+    <p>Lowering the quality merges adjacent pixels' colors, using fewer color tags and allowing you to save on bricks. The <abbr title="Pruned Exact Linear Time">PELT</abbr> algorithm is used to pick the best-looking way to do this, depending on the quality.</p>
     </details>
   </div>
   </div>
@@ -301,7 +302,8 @@ kbd{font-family:var(--font); background:var(--el); color:#fff; border-radius:4px
         <input type="range" id="alpha" min="0" max="255" value="128">
       </div>
       <div class="row">
-        <label for="lam">Quality <span class="hint" id="lamOut">best</span></label>
+        <label for="lam"><abbr title="The number is how much color error is worth accepting,
+to save one color tag. Higher merges more.">Quality</abbr> <span class="hint" id="lamOut">best</span></label>
         <input type="range" id="lam" min="0" max="100" step="1" value="100">
       </div>
     </div>
@@ -362,7 +364,7 @@ kbd{font-family:var(--font); background:var(--el); color:#fff; border-radius:4px
           <input type="text" class="wide" id="font" value="GlacialIndifferencePlus">
         </div>
         <div class="row">
-          <label for="lineHeight">Line height <span class="hint">at 1x, scales with pixel size</span></label>
+          <label for="lineHeight">Line height <span class="hint">at <abbr title="1x is 5 pixels per stud">1x</abbr>, scales with pixel size</span></label>
           <input type="number" id="lineHeight" step="0.00001" value="1.52">
         </div>
         <div class="row">
@@ -374,7 +376,7 @@ kbd{font-family:var(--font); background:var(--el); color:#fff; border-radius:4px
           <input type="number" id="kerning" step="0.1" value="0">
         </div>
         <div class="row">
-          <label for="baseY">Base Y offset at 1x <span class="hint">scales with pixel size</span></label>
+          <label for="baseY">Base Y offset at <abbr title="1x is 5 pixels per stud">1x</abbr> <span class="hint">scales with pixel size</span></label>
           <input type="number" id="baseY" step="0.000001" value="-0.260254">
         </div>
         <div class="row">
