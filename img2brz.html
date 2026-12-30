@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "1.19.2";</script>
+<script>var IMG2BRZ_VERSION = "1.20.0";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -131,6 +131,7 @@ button.primary:disabled{background:var(--main-pressed); opacity:.5; cursor:defau
 .row{display:grid; grid-template-columns:1fr auto; gap:8px; align-items:center; margin:8px 0}
 .row.child{padding-left:12px; border-left:3px solid var(--el-header)}
 .row label{color:var(--text)}
+.row .hint.limit{color:var(--warn); opacity:1}
 .row .hint{color:var(--boring-fg); font-size:12px; font-weight:400; display:block; opacity:.85}
 /* inputs: blue-gray fill with dark text, lighter while focused */
 input[type=number],input[type=text],select{
@@ -174,25 +175,6 @@ dl.stats > dt:nth-of-type(even), dl.stats > dt:nth-of-type(even) + dd{background
 .note.bad{border-color:var(--error)}
 details{margin:0}
 hr.split{border:0; border-top:2px solid var(--el-header); margin:12px 0 8px}
-.warnicon{
-  display:inline-flex; align-items:center; justify-content:center; cursor:pointer;
-  width:28px; height:28px; padding:0; border-radius:6px; background:var(--warn); color:#fff;
-  font-size:17px; font-weight:700; line-height:1;
-}
-.warnicon:hover{background:var(--warn-hover)}
-.warnicon:active{background:var(--warn-pressed); padding:0}
-.warnicon[hidden]{display:none}
-.tip{
-  position:fixed; z-index:20; width:270px; max-width:calc(100vw - 16px); padding:14px;
-  background:var(--bg-header); border:2px solid var(--warn); border-radius:var(--r-md); box-shadow:0 6px 24px #000a;
-}
-.tip[hidden]{display:none}
-.tip strong{font-size:18px; color:var(--warn)}
-.tip p{margin:4px 0 0}
-.tip .hint{color:var(--boring-fg); font-size:13px; font-weight:400}
-.tip button{width:100%; margin-top:12px; background:var(--warn); color:#fff}
-.tip button:hover{background:var(--warn-hover)}
-.tip button:active{background:var(--warn-pressed)}
 .legend{display:flex; gap:12px; flex-wrap:wrap; color:var(--boring-fg); font-size:13px; margin-top:8px}
 .legend[hidden]{display:none}
 .swatch{display:inline-block; width:10px; height:10px; vertical-align:-1px; margin-right:4px; border-radius:3px}
@@ -285,9 +267,8 @@ kbd{font-family:var(--font); background:var(--el); color:#fff; border-radius:4px
         <input type="number" id="hStuds" min="0.2" step="0.2" value="20">
       </div>
       <div class="row">
-        <label for="pps">Pixels per stud</label>
+        <label for="pps">Pixels per stud <span class="hint limit" id="ppsOut"></span></label>
         <span style="display:flex; gap:6px; align-items:center">
-          <button class="warnicon" id="ppsWarn" aria-label="Text too small" aria-expanded="false" aria-controls="ppsTip" hidden>!</button>
           <input type="number" id="pps" min="1" step="1" value="5" style="width:92px">
         </span>
       </div>
@@ -409,14 +390,6 @@ to save one color tag. Higher merges more.">Quality</abbr> <span class="hint" id
   </section>
 
 </main>
-
-<!-- outside the panels, which clip whatever overflows them -->
-<div id="ppsTip" class="tip" role="group" aria-label="Text too small" hidden>
-  <strong>Text too small</strong>
-  <p>Deleting a brick and undoing it will break the image.</p>
-  <p class="hint" id="ppsTipSize"></p>
-  <button id="ppsFix"></button>
-</div>
 
 
 <script>
@@ -1146,15 +1119,43 @@ const state = {
    whole image width, hit the cap, and then wrote the capped figure back into
    the resolution, so the size typed next was measured against a resolution
    that had already moved. */
+const LINE_HEIGHT = 11.983871;   // see the core for where this comes from
 function studsIn(id) {
   const v = parseFloat($(id).value);
   return Number.isFinite(v) && v > 0 ? v : null;
 }
 /* No ceiling here: width and height are authoritative, so a small picture cut
    from a large image needs whatever density that works out to. */
+/* The game clamps text to between 0.1 and 200cm, so the density has a hard
+   ceiling. `state` holds what was asked for, and this is what it comes to: past
+   the ceiling the picture is resampled just enough, and since the request is
+   kept, making the picture bigger brings the resolution back by itself.
+
+   Smooth resampling takes any ratio well, so it stops right at the limit. Hard
+   pixels only survive a whole factor. */
+const MIN_TEXT_CM = 0.1;
+function maxPps() {      // a pixel is 10 / pps cm, and lineHeight is for one of 2cm
+  const most = 5 * (+$("lineHeight").value || LINE_HEIGHT) / MIN_TEXT_CM;
+  return most < 1 ? most : Math.floor(most + 1e-9);
+}
+function fitted() {
+  const { resW, resH, pps, bitmap } = state, most = maxPps();
+  if (!bitmap || pps <= most * (1 + 1e-9)) return { w: resW, h: resH, pps, capped: false };
+  const studsW = resW / pps, studsH = resH / pps;
+  if ($("smooth").checked)
+    return { w: Math.max(1, Math.round(studsW * most)), h: Math.max(1, Math.round(studsH * most)), pps: most, capped: true };
+  let k = 1, w = bitmap.width;
+  while (w > 1 && w / studsW > most * (1 + 1e-9)) w = Math.max(1, Math.round(bitmap.width / ++k));
+  return { w, h: Math.max(1, Math.round(w * resH / resW)), pps: Math.min(most, w / studsW), capped: true };
+}
+function showPps() {
+  const fit = fitted();
+  $("pps").value = +fit.pps.toFixed(4);
+  $("ppsOut").textContent = fit.capped ? "at the game's limit" : "";
+}
 function setPps(v) {
   state.pps = Math.max(1e-4, v);
-  $("pps").value = +state.pps.toFixed(4);
+  showPps();
 }
 function showStuds() {   // the fields always follow from resolution and density
   $("wStuds").value = +(state.resW / state.pps).toFixed(2);
@@ -1164,7 +1165,7 @@ function showStuds() {   // the fields always follow from resolution and density
 const clamp = (v, lo, hi) => v < lo ? lo : v > hi ? hi : v;
 function opts() {
   return {
-    pixelsPerStud: state.pps,
+    pixelsPerStud: fitted().pps,
     alphaThreshold: +$("alpha").value,
     short: $("hex4").checked,
     lambda: lambdaOf(+$("lam").value),
@@ -1172,7 +1173,7 @@ function opts() {
     baseX: +$("baseX").value || 0,
     baseZ: +$("baseZ").value || 0,
     baseY: +$("baseY").value || 0,
-    lineHeight: +$("lineHeight").value || 11.983871,
+    lineHeight: +$("lineHeight").value || LINE_HEIGHT,
     widthScale: +$("widthScale").value || 0.248,
     lineOffset: +$("lineOffset").value || 0,
     kerning: +$("kerning").value || 0,
@@ -1249,7 +1250,7 @@ $("clear").addEventListener("click", () => {
   $("stage").classList.remove("on");
   $("drop").style.display = "flex";
   $("save").disabled = true;
-  setMessage("", ""); $("ppsWarn").hidden = true; showTip(false);
+  setMessage("", "");
   ["sRes", "sStuds", "sBricks", "sChars", "sTags", "sErr"].forEach(id => $(id).textContent = "-");
 });
 
@@ -1264,7 +1265,7 @@ function run() {
 function doRun() {
   if (!state.bitmap) return;
   const o = opts();
-  const w = Math.max(1, state.resW), h = Math.max(1, state.resH);
+  const { w, h } = fitted();
   state.w = w; state.h = h;
   if (w * h > 6e6) {
     // drop the old result rather than leaving it on screen and saveable
@@ -1335,13 +1336,12 @@ function stats() {
   $("sRes").textContent = state.w + " x " + state.h + " px";
   $("sStuds").textContent = fmt(state.w / o.pixelsPerStud) + " x " + fmt(state.h / o.pixelsPerStud) + " studs";
   if (!r) { ["sBricks", "sChars", "sTags", "sErr"].forEach(id => $(id).textContent = "-");
-    $("ppsWarn").hidden = true; showTip(false); $("save").disabled = true; return; }
+    $("save").disabled = true; return; }
   const total = r.chunks.reduce((a, c) => a + c.len, 0);
   $("sBricks").textContent = r.chunks.length.toLocaleString();
   $("sChars").textContent = total.toLocaleString();
   $("sTags").textContent = r.tags.toLocaleString();
   $("sErr").textContent = r.rmse.toFixed(2) + " / " + r.maxErr.toFixed(2);
-  checkTextSize(r, o);
   $("save").disabled = false;
 }
 function fmt(v) { return (Math.round(v * 100) / 100).toString(); }
@@ -1352,97 +1352,6 @@ function note(id, text, kind) {
   if (!text) { box.innerHTML = ""; return; }
   box.innerHTML = '<div class="note ' + (kind || "") + '"></div>';
   box.firstChild.textContent = text;
-}
-
-/* Under a tenth of a centimeter the game draws the text fine, but deleting a
-   brick and undoing it leaves the display broken. It rides on the field that
-   causes it rather than taking a message box of its own. */
-const MIN_TEXT_CM = 0.1;
-const tooSmall = size => size < MIN_TEXT_CM - 1e-9;   // the exact limit is fine
-function checkTextSize(r, o) {
-  const size = o.lineHeight * r.scale;
-  const icon = $("ppsWarn");
-  icon.hidden = !tooSmall(size);
-  if (icon.hidden) { showTip(false); return; }
-  $("ppsTipSize").textContent = "Text is " + +size.toPrecision(3) + "cm, the minimum is " + MIN_TEXT_CM + "cm.";
-  $("ppsFix").textContent = $("smooth").checked
-    ? "Lower to " + fixingPps() + " px/stud"
-    : "Downsample by " + fixingFactor();
-}
-/* The smallest whole downsample factor that brings the text back over the
-   limit, at the size the picture has now. */
-function fixingFactor() {
-  const w = studsIn("wStuds") ?? state.resW / state.pps;
-  const cmPerPixel = resW => 10 * w / resW;
-  let k = 1;
-  while (k < state.bitmap.width &&
-         tooSmall(opts().lineHeight * cmPerPixel(Math.round(state.bitmap.width / k)) / 2)) k++;
-  return k;
-}
-/* The highest whole density that keeps the text at the limit: one pixel is
-   10 / pps cm, and lineHeight is quoted for a pixel of 2cm. */
-function fixingPps() {
-  const most = 5 * opts().lineHeight / MIN_TEXT_CM;
-  return most < 1 ? +most.toPrecision(3) : Math.floor(most + 1e-9);
-}
-/* Smooth resampling takes any ratio well, so it loses as little as possible.
-   Hard pixels only survive a whole factor. */
-function fixTextSize() {
-  if (!state.bitmap) return;
-  if ($("smooth").checked) {
-    $("pps").value = fixingPps();
-    applyPps();
-  } else {
-    $("down").value = fixingFactor();
-    applyFactor();
-    showFactor();
-  }
-  showTip(false);
-}
-
-/* The warning's popup. A mouse opens it by hovering, and it stays while the
-   pointer is on it; a click pins it open, which is also how touch and the
-   keyboard get to it. */
-let tipPinned = false, tipTimer = 0;
-function showTip(on) {
-  clearTimeout(tipTimer);
-  const tip = $("ppsTip"), icon = $("ppsWarn");
-  if (!on) tipPinned = false;
-  tip.hidden = !on;
-  icon.setAttribute("aria-expanded", on);
-  if (!on) return;
-  // beside the icon when there is room past the panel, otherwise under it
-  const a = icon.getBoundingClientRect(), t = tip.getBoundingClientRect();
-  const edge = icon.closest(".panel").getBoundingClientRect().right + 8;
-  const beside = edge + t.width + 8 <= window.innerWidth;
-  const x = beside ? edge : a.right - t.width;
-  const y = beside ? a.top + a.height / 2 - t.height / 2 : a.bottom + 8;
-  tip.style.left = clamp(x, 8, window.innerWidth - t.width - 8) + "px";
-  tip.style.top = clamp(y, 8, Math.max(8, window.innerHeight - t.height - 8)) + "px";
-}
-{
-  const icon = $("ppsWarn"), tip = $("ppsTip");
-  for (const el of [icon, tip]) {
-    el.addEventListener("pointerenter", e => {
-      if (e.pointerType !== "mouse") return;
-      clearTimeout(tipTimer);
-      if (tip.hidden) showTip(true);
-    });
-    el.addEventListener("pointerleave", e => {
-      // slow enough to cross the gap between the icon and the popup
-      if (e.pointerType === "mouse" && !tipPinned) tipTimer = setTimeout(() => showTip(false), 500);
-    });
-  }
-  icon.addEventListener("click", () => {
-    if (tipPinned) showTip(false);
-    else { showTip(true); tipPinned = true; }
-  });
-  document.addEventListener("pointerdown", e => {
-    if (!tip.hidden && !tip.contains(e.target) && !icon.contains(e.target)) showTip(false);
-  });
-  document.addEventListener("keydown", e => { if (e.key === "Escape") showTip(false); });
-  window.addEventListener("scroll", () => showTip(false), { passive: true });
-  window.addEventListener("resize", () => showTip(false));
 }
 
 /* ---- preview */
@@ -1557,6 +1466,7 @@ $("wStuds").addEventListener("input", () => {
   if (w === null || !state.bitmap) return;          // still typing
   setPps(state.resW / w);                            // same pixels, drawn bigger or smaller
   if (locked()) $("hStuds").value = +(state.resH / state.pps).toFixed(2);
+  showFactor();
   run();
 });
 $("hStuds").addEventListener("input", () => {
@@ -1568,6 +1478,7 @@ $("hStuds").addEventListener("input", () => {
   } else {
     state.resH = Math.max(1, Math.round(h * state.pps));   // stretch vertically
   }
+  showFactor();
   run();
 });
 // on blur or enter the fields snap back to what the state actually holds,
@@ -1594,9 +1505,11 @@ $("lockAspect").addEventListener("change", () => { if (state.bitmap) { showStuds
    source does not divide evenly. */
 const effectiveFactor = () => state.bitmap ? state.bitmap.width / state.resW : 1;
 function showFactor() {
-  $("down").value = +state.factor.toFixed(3);
-  const real = effectiveFactor();
-  $("downOut").textContent = Math.abs(real - state.factor) < 5e-4
+  const fit = fitted(), real = state.bitmap ? state.bitmap.width / fit.w : 1;
+  // held at the limit the factor is whatever that took, whole for hard pixels
+  const asked = !fit.capped ? state.factor : $("smooth").checked ? real : Math.round(real);
+  $("down").value = +asked.toFixed(3);
+  $("downOut").textContent = Math.abs(real - asked) < 5e-4
     ? ""
     : (+real.toFixed(3)) + " after rounding";
 }
@@ -1612,6 +1525,7 @@ function applyPps() {
   state.resW = Math.max(1, Math.round(w * state.pps));
   state.resH = Math.max(1, Math.round(h * state.pps));
   state.factor = effectiveFactor();      // the density chose it, so it is what it is
+  $("ppsOut").textContent = fitted().capped ? "at the game's limit" : "";
   showFactor();
   run();
 }
@@ -1632,13 +1546,15 @@ function applyFactor() {
 $("pps").addEventListener("input", applyPps);
 $("down").addEventListener("input", applyFactor);
 // on blur or enter each field catches up with whatever the state settled on
-$("pps").addEventListener("change", () => { $("pps").value = +state.pps.toFixed(4); });
+$("pps").addEventListener("change", showPps);
+// both of these move the limit, or what it takes to stay under it
+for (const id of ["smooth", "lineHeight"]) $(id).addEventListener("change", () => { showPps(); showFactor(); });
 $("down").addEventListener("change", showFactor);
-$("ppsFix").addEventListener("click", fixTextSize);
 $("downReset").addEventListener("click", () => {
   if (!state.bitmap) return;
   $("down").value = 1;
   applyFactor();
+  showFactor();        // at the limit it cannot be 1
 });
 /* The slider runs worst to best from left to right, so it is read backwards
    from the penalty it drives. The penalty spans four decades and is
