@@ -481,42 +481,9 @@ function flatWeights(data, w, h, alphaThreshold) {
   const had = weightsOf.get(data);
   if (had && had.w === w && had.alphaThreshold === alphaThreshold) return had.weights;
 
-  const n = w * h, solid = i => data[i * 4 + 3] >= alphaThreshold;
-  const step = new Float32Array(n).fill(-1);       // -1 is transparent
-  let above = new Float64Array(w * 3), row = new Float64Array(w * 3);
-  const lab = [0, 0, 0];
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const i = y * w + x, k = x * 3;
-      if (!solid(i)) continue;
-      oklab(data[i * 4], data[i * 4 + 1], data[i * 4 + 2], lab);
-      row[k] = lab[0]; row[k + 1] = lab[1]; row[k + 2] = lab[2];
-      let sum = 0;
-      if (x && solid(i - 1)) sum += Math.sqrt(
-        (lab[0] - row[k - 3]) ** 2 + (lab[1] - row[k - 2]) ** 2 + (lab[2] - row[k - 1]) ** 2);
-      if (y && solid(i - w)) sum += Math.sqrt(
-        (lab[0] - above[k]) ** 2 + (lab[1] - above[k + 1]) ** 2 + (lab[2] - above[k + 2]) ** 2);
-      step[i] = sum * 50;                          // average of the two, times 100
-    }
-    [above, row] = [row, above];
-  }
-
-  const gw = Math.ceil(w / FLAT_GRID) + 1, gh = Math.ceil(h / FLAT_GRID) + 1;
-  const busy = new Float32Array(gw * gh), near = new Float32Array((FLAT_REACH + 1) ** 2);
-  for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) {
-    const cx = Math.min(w - 1, gx * FLAT_GRID), cy = Math.min(h - 1, gy * FLAT_GRID);
-    let m = 0;
-    for (let y = cy - FLAT_REACH; y <= cy + FLAT_REACH; y += 2) {
-      if (y < 0 || y >= h) continue;
-      // every other pixel, staggered so that no column is always skipped
-      for (let x = cx - FLAT_REACH + ((y >> 1) & 1); x <= cx + FLAT_REACH; x += 2) {
-        if (x >= 0 && x < w && step[y * w + x] >= 0) near[m++] = step[y * w + x];
-      }
-    }
-    busy[gy * gw + gx] = m ? near.subarray(0, m).sort()[(m * FLAT_RANK) | 0] : 0;
-  }
-
-  const weights = new Float32Array(n);
+  const busy = busyGrid(colorSteps(data, w, h, alphaThreshold), w, h);
+  const gw = Math.ceil(w / FLAT_GRID) + 1;
+  const weights = new Float32Array(w * h);
   for (let y = 0; y < h; y++) {
     const gy = (y / FLAT_GRID) | 0, v = y / FLAT_GRID - gy;
     for (let x = 0; x < w; x++) {
@@ -530,9 +497,115 @@ function flatWeights(data, w, h, alphaThreshold) {
   return weights;
 }
 
+/* How far each pixel's color is from its left and upper neighbors, averaged.
+   Transparent pixels get -1. */
+function colorSteps(data, w, h, alphaThreshold) {
+  const solid = i => data[i * 4 + 3] >= alphaThreshold;
+  const steps = new Float32Array(w * h).fill(-1);
+  let above = new Float64Array(w * 3), row = new Float64Array(w * 3);
+  const lab = [0, 0, 0];
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x, k = x * 3;
+      if (!solid(i)) continue;
+      oklab(data[i * 4], data[i * 4 + 1], data[i * 4 + 2], lab);
+      row[k] = lab[0]; row[k + 1] = lab[1]; row[k + 2] = lab[2];
+      let sum = 0;
+      if (x && solid(i - 1)) sum += Math.sqrt(
+        (lab[0] - row[k - 3]) ** 2 + (lab[1] - row[k - 2]) ** 2 + (lab[2] - row[k - 1]) ** 2);
+      if (y && solid(i - w)) sum += Math.sqrt(
+        (lab[0] - above[k]) ** 2 + (lab[1] - above[k + 1]) ** 2 + (lab[2] - above[k + 2]) ** 2);
+      steps[i] = sum * 50;                         // average of the two, times 100
+    }
+    [above, row] = [row, above];
+  }
+  return steps;
+}
+
+/* The typical step around every FLAT_GRID-th pixel, with one extra row and
+   column so that every pixel has four grid points around it. */
+function busyGrid(steps, w, h) {
+  const gw = Math.ceil(w / FLAT_GRID) + 1, gh = Math.ceil(h / FLAT_GRID) + 1;
+  const busy = new Float32Array(gw * gh), near = new Float32Array((FLAT_REACH + 1) ** 2);
+  for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) {
+    const cx = Math.min(w - 1, gx * FLAT_GRID), cy = Math.min(h - 1, gy * FLAT_GRID);
+    let m = 0;
+    for (let y = cy - FLAT_REACH; y <= cy + FLAT_REACH; y += 2) {
+      if (y < 0 || y >= h) continue;
+      // every other pixel, staggered so that no column is always skipped
+      for (let x = cx - FLAT_REACH + ((y >> 1) & 1); x <= cx + FLAT_REACH; x += 2) {
+        if (x >= 0 && x < w && steps[y * w + x] >= 0) near[m++] = steps[y * w + x];
+      }
+    }
+    busy[gy * gw + gx] = m ? near.subarray(0, m).sort()[(m * FLAT_RANK) | 0] : 0;
+  }
+  return busy;
+}
+
+/* Merges the picture into runs of one color and paints them. */
+function mergePelt(data, w, h, o, weights, painter) {
+  const points = gatherPoints(data, w * h, o.alphaThreshold, weights);
+  if (!points.n) return;
+  // o.beta is for color error times 100, and what's summed here is squared
+  const cuts = segment(points, Math.max(0, o.beta) / 1e4);
+
+  // each segment paints its average, which minimises the squared error of
+  // its members; the nearest representable color to that average is then
+  // what oklabToRgb picks
+  const { n, at, pN, pL, pA, pB } = points;
+  const out = [0, 0, 0];
+  for (let c = 0; c + 1 < cuts.length; c++) {
+    const s = cuts[c], t = cuts[c + 1], m = pN[t] - pN[s];
+    oklabToRgb((pL[t] - pL[s]) / m, (pA[t] - pA[s]) / m, (pB[t] - pB[s]) / m, o.short, out);
+    painter.paint(at[s], t < n ? at[t] : w * h, out[0], out[1], out[2]);
+  }
+}
+
+/* The opaque pixels as weighted points, one per stretch of equal colors.
+   Splitting such a stretch never pays, and as separate points every pixel of
+   it would survive pruning, which made flat areas quadratic.
+
+   `at` is where each point starts. The rest are prefix sums over the points:
+   weight, the three OKLab channels, and squared length. */
+function gatherPoints(data, total, alphaThreshold, weights) {
+  const rgb = i => (data[i * 4] << 16) | (data[i * 4 + 1] << 8) | data[i * 4 + 2];
+  let n = 0;
+  for (let i = 0, last = -1; i < total; i++) {
+    if (data[i * 4 + 3] < alphaThreshold) continue;
+    const c = rgb(i);
+    if (c !== last) { n++; last = c; }
+  }
+
+  const at = new Int32Array(n), pN = new Float64Array(n + 1);
+  const pL = new Float64Array(n + 1), pA = new Float64Array(n + 1);
+  const pB = new Float64Array(n + 1), pQ = new Float64Array(n + 1);
+  const lab = [0, 0, 0];
+  let k = 0, first = -1, weight = 0, color = -1;
+  const close = () => {
+    if (!weight) return;
+    oklab(color >> 16, (color >> 8) & 255, color & 255, lab);
+    at[k] = first;
+    pN[k + 1] = pN[k] + weight;
+    pL[k + 1] = pL[k] + weight * lab[0];
+    pA[k + 1] = pA[k] + weight * lab[1];
+    pB[k + 1] = pB[k] + weight * lab[2];
+    pQ[k + 1] = pQ[k] + weight * (lab[0] * lab[0] + lab[1] * lab[1] + lab[2] * lab[2]);
+    k++;
+  };
+  for (let i = 0; i < total; i++) {
+    if (data[i * 4 + 3] < alphaThreshold) continue;
+    const c = rgb(i);
+    if (c === color) { weight += weights[i]; continue; }
+    close();
+    first = i; weight = weights[i]; color = c;
+  }
+  close();
+  return { n, at, pN, pL, pA, pB, pQ };
+}
+
 /* PELT: exact least-squares segmentation of the reading order, trading total
-   squared error against a fixed penalty per run, beta. Segment cost comes from prefix
-   sums, so any candidate split is O(1):
+   squared error against a fixed penalty per run, beta. Segment cost comes from
+   prefix sums, so any candidate split is O(1):
 
      SSE(s,t) = sum|p|^2 - |sum p|^2 / n
 
@@ -540,46 +613,11 @@ function flatWeights(data, w, h, alphaThreshold) {
 
    Candidates that can never beat the current best are pruned, which keeps it
    near linear on real pictures. There is no bound on how far one pixel may
-   move; beta only controls the total. */
+   move; beta only controls the total. Returns where the segments meet, with
+   both ends included. */
 const PELT_MAX_CANDIDATES = 4096;
-function mergePelt(data, w, h, o, weights, painter) {
-  const { alphaThreshold, short } = o;
-  const total = w * h;
-
-  // gather the opaque pixels, one weighted point per stretch of equal colors.
-  // splitting such a stretch never pays, and as separate points every pixel of
-  // it would survive pruning, which made flat areas quadratic
-  let n = 0;
-  for (let i = 0, last = -1; i < total; i++) {
-    if (data[i * 4 + 3] < alphaThreshold) continue;
-    const c = (data[i * 4] << 16) | (data[i * 4 + 1] << 8) | data[i * 4 + 2];
-    if (c !== last) { n++; last = c; }
-  }
-  if (!n) return;
-  const at = new Int32Array(n), pN = new Float64Array(n + 1);
-  const pL = new Float64Array(n + 1), pA = new Float64Array(n + 1);
-  const pB = new Float64Array(n + 1), pQ = new Float64Array(n + 1);
-  const lab = [0, 0, 0];
-  let k = 0, first = -1, count = 0, color = -1;
-  const close = () => {
-    if (!count) return;
-    oklab(color >> 16, (color >> 8) & 255, color & 255, lab);
-    at[k] = first;
-    pN[k + 1] = pN[k] + count;
-    pL[k + 1] = pL[k] + count * lab[0];
-    pA[k + 1] = pA[k] + count * lab[1];
-    pB[k + 1] = pB[k] + count * lab[2];
-    pQ[k + 1] = pQ[k] + count * (lab[0] * lab[0] + lab[1] * lab[1] + lab[2] * lab[2]);
-    k++;
-  };
-  for (let i = 0; i < total; i++) {
-    if (data[i * 4 + 3] < alphaThreshold) continue;
-    const c = (data[i * 4] << 16) | (data[i * 4 + 1] << 8) | data[i * 4 + 2];
-    if (c === color) { count += weights[i]; continue; }
-    close();
-    first = i; count = weights[i]; color = c;
-  }
-  close();
+function segment(points, beta) {
+  const { n, pN, pL, pA, pB, pQ } = points;
   const cost = (s, t) => {
     const m = pN[t] - pN[s];
     const dl = pL[t] - pL[s], da = pA[t] - pA[s], db = pB[t] - pB[s];
@@ -587,8 +625,6 @@ function mergePelt(data, w, h, o, weights, painter) {
     return v > 0 ? v : 0;      // clamp the float dust on a constant run
   };
 
-  // o.beta is for color error times 100, and what's summed here is squared
-  const beta = Math.max(0, o.beta) / 1e4;
   const F = new Float64Array(n + 1), back = new Int32Array(n + 1);
   const cands = new Int32Array(PELT_MAX_CANDIDATES + 1);
   let nc = 1; cands[0] = 0;
@@ -617,20 +653,10 @@ function mergePelt(data, w, h, o, weights, painter) {
   }
   if (capped) console.warn("PELT candidate cap hit on " + capped + " of " + n + " positions");
 
-  // walk the splits back, then paint each segment
   const cuts = [];
   for (let t = n; t > 0; t = back[t]) cuts.push(t);
   cuts.push(0);
-  cuts.reverse();
-  // each segment paints its average, which minimises the squared error of
-  // its members; the nearest representable color to that average is then
-  // what oklabToRgb picks
-  const out = [0, 0, 0];
-  for (let c = 0; c + 1 < cuts.length; c++) {
-    const s = cuts[c], t = cuts[c + 1], m = pN[t] - pN[s];
-    oklabToRgb((pL[t] - pL[s]) / m, (pA[t] - pA[s]) / m, (pB[t] - pB[s]) / m, short, out);
-    painter.paint(at[s], t < n ? at[t] : total, out[0], out[1], out[2]);
-  }
+  return cuts.reverse();
 }
 
 
@@ -699,6 +725,37 @@ function encode(cells, palette, rowEnd, w, h, limit, short, glyph) {
 
 /* ---------------- text to bricks */
 
+/* Every brick of the prefab, in centimeters: the ones that carry text, the
+   textless wedges that complete a cube, and the padding. */
+function placeBricks(chunks, opts) {
+  const { w, h, px, planeY } = opts;
+
+  /* Bricks are 2cm cubes and the game places them best on a 2cm grid, so the
+     box they cover is a whole number of them, floored rather than rounded up.
+     The picture's top left corner is pinned to that box's, which leaves the
+     picture spilling past the bottom and right edges by under 2cm rather than
+     leaving a strip of the box empty. Every brick then lands on one grid.
+
+     The hair of slack is for sizes meant to be whole that come out just under,
+     like 29.999..., which would otherwise lose an entire cube. */
+  const cubes = len => Math.max(1, Math.floor((len + 0.01) / 2));
+  const boxW = 2 * cubes(w * px), boxH = 2 * cubes(h * px);
+
+  const textBricks = placeText(chunks, boxW, boxH, opts);
+  const outside = textBricks.filter(b => b.position[2] < 0).length;
+  const fillerBricks = shapeBricks(textBricks, boxW);
+  const padding = padBox(textBricks, boxW, boxH, planeY);
+
+  /* Bricks that didn't fit hang below the box, so lift everything back into
+     positive coordinates. The image moves along, since each offset is measured
+     from its own brick. */
+  const all = [...textBricks, ...fillerBricks, ...padding];
+  const lift = Math.max(0, ...textBricks.map(b => MICRO_HALF - b.position[2]));
+  for (const b of all) b.position[2] += lift;
+
+  return { textBricks, fillerBricks, padding, outside };
+}
+
 /* One text brick per component, on a 2cm grid over the picture.
 
    The shape comes first: enough columns for every brick to fit in the rows the
@@ -717,131 +774,99 @@ function encode(cells, palette, rowEnd, w, h, limit, short, glyph) {
 
    Wherever a brick lands, its offset is measured from there, so the text still
    draws on the pixels it belongs to. */
-function placeBricks(chunks, opts) {
-  const { w, h, px, baseY, baseZ, planeY } = opts;
-
-  /* Bricks are 2cm cubes and the game places them best on a 2cm grid, so the
-     box they cover is a whole number of them, floored rather than rounded up.
-     The picture's top left corner is pinned to that box's, which leaves the
-     picture spilling past the bottom and right edges by under 2cm rather than
-     leaving a strip of the box empty. Every brick then lands on one grid.
-
-     The hair of slack is for sizes meant to be whole that come out just under,
-     like 29.999..., which would otherwise lose an entire cube. */
-  const cubes = len => Math.max(1, Math.floor((len + 0.01) / 2));
-  const boxW = 2 * cubes(w * px);
-  const boxH = 2 * cubes(h * px);
-  
-  // cell centers sit a centimeter inside each edge of the box
-  const box = { xMin: MICRO_HALF, xMax: boxW - MICRO_HALF,
-                zMin: MICRO_HALF, zMax: boxH - MICRO_HALF };
-
-  const rows = boxH / 2, colsFit = boxW / 2;
+function placeText(chunks, boxW, boxH, opts) {
+  const { h, px, baseY, baseZ, planeY } = opts;
   const n = chunks.length;
-  const cols = Math.min(colsFit, Math.max(1, Math.ceil(n / rows)));
-
-  const taken = new Set();
-  const textBricks = [];
-  let outside = 0;
-
+  const rows = boxH / 2;
+  const cols = Math.min(boxW / 2, Math.max(1, Math.ceil(n / rows)));
   // share cubes only once there are more text bricks than cubes
   const perCube = Math.min(WEDGES.length, Math.max(1, Math.ceil(n / (rows * cols))));
   const wide = cols * perCube;                        // text bricks per row of cubes
   const cells = rows * wide;
-  const inCube = new Map();
+
   let prev = -1;
-  for (let i = 0; i < n; i++) {
-    const c = chunks[i];
-    const want = rows <= 1 ? 0
-      : Math.min(rows - 1, Math.round((c.startRow / h) * (rows - 1)));
+  return chunks.map((chunk, i) => {
+    const want = Math.min(rows - 1, Math.round((chunk.startRow / h) * (rows - 1)));
     const seat = Math.max(i, cells - n + i);          // packed against the end
     const at = Math.min(Math.max(want * wide, prev + 1), seat);
     prev = at;
-    const r = (at / wide) | 0, col = ((at - r * wide) / perCube) | 0;
-    const x = 2 * col + MICRO_HALF;                   // right runs along +X
-    const z = boxH - 2 * r - MICRO_HALF;
-    taken.add(x + "," + z);
-    if (x < box.xMin || x > box.xMax || z < box.zMin || z > box.zMax) outside++;
-
-    /* Where the text has to start against where this brick's top left corner
-       is. Both sit on the grid, so these come out exact. */
-    const key = x + "," + z;
-    if (!inCube.has(key)) inCube.set(key, []);
-    inCube.get(key).push(textBricks.length);
-    textBricks.push({
-      position: [x, planeY, z],
+    const row = (at / wide) | 0, col = ((at - row * wide) / perCube) | 0;
+    return {
+      chunk,
+      position: [2 * col + MICRO_HALF, planeY, boxH - 2 * row - MICRO_HALF],
+      // from this brick's top left corner to where its text has to start
       offset: {
         X: trim(-2 * col),
-        Y: trim(2 * r - c.startRow * px + baseY),
-        Z: trim(baseZ || 0),        // a flat nudge out of the face, unscaled
+        Y: trim(2 * row - chunk.startRow * px + baseY),
+        Z: trim(baseZ || 0),          // a flat nudge out of the face, unscaled
       },
-      chunk: c,
-    });
+    };
+  });
+}
+
+/* Decides which shape and color each text brick is, and returns the textless
+   wedges needed to go with them.
+
+   Green shows which way the prefab faces while it's being placed: the left
+   column, or for a picture one cube wide, where that would be everything, the
+   front of each cube. That takes a full cube, so whichever wedges have no text
+   to carry are added without any. */
+function shapeBricks(textBricks, boxW) {
+  const thin = boxW === 2;
+  const inCube = new Map();
+  for (const b of textBricks) {
+    const key = b.position.join();
+    if (!inCube.has(key)) inCube.set(key, []);
+    inCube.get(key).push(b);
   }
 
-  /* Green shows which way the prefab faces while it's being placed: the left
-     column, or for a picture one cube wide, where that would be everything,
-     the front of each cube. That takes a full cube, so whichever wedges have no
-     text to carry are added without any. */
-  const thin = boxW === 2;
   const fillerBricks = [];
-  for (const ids of inCube.values()) {
-    ids.forEach((id, k) => {
-      const b = textBricks[id];
-      b.shape = thin || ids.length > 1 ? WEDGES[k] : MICRO;
+  for (const cube of inCube.values()) {
+    cube.forEach((b, k) => {
+      b.shape = thin || cube.length > 1 ? WEDGES[k] : MICRO;
       b.green = thin ? !!b.shape.front : b.position[0] === MICRO_HALF;
     });
-    if (thin) for (let k = ids.length; k < WEDGES.length; k++) fillerBricks.push({
-      position: textBricks[ids[0]].position.slice(), shape: WEDGES[k], green: !!WEDGES[k].front,
+    if (thin) for (const shape of WEDGES.slice(cube.length)) fillerBricks.push({
+      position: cube[0].position.slice(), shape, green: !!shape.front,
     });
   }
+  return fillerBricks;
+}
 
-  /* The red brick pads the bricks' bounding box out to the picture: it holds the
-     bottom right corner, and the first text brick always holds the top left. It
-     fills up to a quarter of the picture and no more, because a brick in one
-     quarter ends up in a different corner for every way the prefab can be
-     turned or flipped, which shows how it's being placed at any size.
+/* The red brick pads the bricks' bounding box out to the picture: it holds the
+   bottom right corner, and the first text brick always holds the top left. It
+   fills up to a quarter of the picture and no more, because a brick in one
+   quarter ends up in a different corner for every way the prefab can be
+   turned or flipped, which shows how it's being placed at any size.
 
-     It starts as one micro in the corner, then grows up and then left until it
-     has its quarter or a text brick is in the way. Growth is in 2cm steps to keep
-     the center and half extents whole. It's skipped when there's a text
-     brick in the corner already. */
+   It starts as one micro in the corner, then grows up and then left until it
+   has its quarter or a text brick is in the way. Growth is in 2cm steps to keep
+   the center and half extents whole. It's skipped when there's a text brick in
+   the corner already. */
+function padBox(textBricks, boxW, boxH, planeY) {
+  const clear = (x0, x1, z0, z1) => !textBricks.some(b =>
+    b.position[0] > x0 && b.position[0] < x1 &&
+    b.position[2] > z0 && b.position[2] < z1);
   const padding = [];
-  let x0 = boxW;                      // left edge of the red brick
-  if (!taken.has(box.xMax + "," + box.zMin)) {
-    x0 -= 2;
-    let z1 = 2;
-    const clear = (ax0, ax1, az0, az1) => !textBricks.some(b =>
-      b.position[0] > ax0 && b.position[0] < ax1 &&
-      b.position[2] > az0 && b.position[2] < az1);
-    while (z1 + 2 <= boxH / 2 && clear(x0, boxW, z1, z1 + 2)) z1 += 2;
-    while (x0 - 2 >= boxW / 2 && clear(x0 - 2, x0, 0, z1)) x0 -= 2;
+
+  let left = boxW, top = 2;
+  if (clear(boxW - 2, boxW, 0, 2)) {
+    left -= 2;
+    while (top + 2 <= boxH / 2 && clear(left, boxW, top, top + 2)) top += 2;
+    while (left - 2 >= boxW / 2 && clear(left - 2, left, 0, top)) left -= 2;
     padding.push({
-      position: [(x0 + boxW) / 2, planeY, z1 / 2],
-      size: [(boxW - x0) / 2, MICRO_HALF, z1 / 2],
+      position: [(left + boxW) / 2, planeY, top / 2],
+      size: [(boxW - left) / 2, MICRO_HALF, top / 2],
     });
   }
 
   // and a single micro in the bottom left, when nothing is there
-  if (x0 > 0 && !taken.has(box.xMin + "," + box.zMin)) padding.push({
-    position: [box.xMin, planeY, box.zMin],
+  if (left > 0 && clear(0, 2, 0, 2)) padding.push({
+    position: [MICRO_HALF, planeY, MICRO_HALF],
     size: [MICRO_HALF, MICRO_HALF, MICRO_HALF],
     green: true,
   });
-
-  /* Nudge the whole grid back into positive coordinates if anything slipped
-     out. Moving every brick moves the image with it, since each offset is
-     measured from its own brick. */
-  let minX = Infinity, minZ = Infinity;
-  for (const b of textBricks) { minX = Math.min(minX, b.position[0]); minZ = Math.min(minZ, b.position[2]); }
-  const dx = Math.max(0, MICRO_HALF - minX), dz = Math.max(0, MICRO_HALF - minZ);
-  if (dx || dz) {
-    for (const b of textBricks) { b.position[0] += dx; b.position[2] += dz; }
-    for (const b of padding) { b.position[0] += dx; b.position[2] += dz; }
-    for (const b of fillerBricks) { b.position[0] += dx; b.position[2] += dz; }
-  }
-
-  return { textBricks, fillerBricks, padding, outside };
+  return padding;
 }
 
 /* Micros can't overlap, but six micro wedges share one 2cm cube without
@@ -865,17 +890,9 @@ function trim(v) { return Math.round(v * 1e6) / 1e6; }   // trims float noise, k
 
 /* ---------------- bricks to a save */
 
-/* The save object plus its write options, ready for writeBrzLegacy. Every
-   component field mirrors a clipboard the game itself wrote, with only the
-   text, the offsets and the material changed. */
+/* The save object plus its write options, ready for writeBrzLegacy. */
 function buildSave(placed, opts) {
-  const {
-    scale, lineHeight, widthScale, lineOffset, material, materialSlider,
-    showBricks, name,
-    graffitiDepth, graffitiAngle, graffitiLayer,
-  } = opts;
-
-  const textSize = scale * lineHeight;   // lineHeight is quoted at 1x
+  const { showBricks, name } = opts;
 
   const bricks = [...placed.textBricks, ...placed.fillerBricks].map(b => ({
     asset_name_index: b.shape.asset,
@@ -890,44 +907,7 @@ function buildSave(placed, opts) {
     material_index: 0,
     material_intensity: 1,
     color: b.green ? GREEN : [255, 255, 255],
-    components: !b.chunk ? [] : [{
-      type: "Component_TextDisplay",
-      data: {
-        Text: b.chunk.text,
-        Font: 0,
-        Rotation: b.shape.turn,
-        Skew: 0,
-        Kerning: 0,
-        LineHeight: textSize,
-        WidthScale: widthScale,
-        LineOffset: lineOffset,
-        Anchor: { X: 0, Y: 0 },
-        Offset: b.offset,
-        Color: { R: 255, G: 255, B: 255, A: 255 },
-        MaterialSlider: materialSlider,
-        ShadingWidth: 2,
-        OutlineColor: { R: 0, G: 0, B: 0, A: 255 },
-        OutlineWidth: 2,
-        ScuffWidth: 0,
-        GraffitiDepthLimit: graffitiDepth,
-        GraffitiAngleLimit: graffitiAngle,
-        GraffitiLayer: graffitiLayer,
-        bEnabled: true,
-        Face: b.shape.face,
-        bAlignToWedge: false,
-        bOverrideColor: true,
-        Typeface: 0,
-        Billboard: 0,
-        Material: material,
-        Shading: 0,
-        bFlipShading: false,
-        Outline: 0,
-        bSharpCorners: true,
-        bSharpOutlines: true,
-        bOverrideOutlineColor: true,
-        bForeground: false,
-      },
-    }],
+    components: b.chunk ? [textComponent(b, opts)] : [],
   }));
 
   for (const b of placed.padding) bricks.push({
@@ -965,6 +945,49 @@ function buildSave(placed, opts) {
   };
   write.prefab = makePrefab(bricks);
   return { save, write };
+}
+
+/* Every field mirrors a clipboard the game itself wrote, with only the text,
+   the offsets and the material changed. */
+function textComponent(b, o) {
+  return {
+    type: "Component_TextDisplay",
+    data: {
+      Text: b.chunk.text,
+      Font: 0,
+      Rotation: b.shape.turn,
+      Skew: 0,
+      Kerning: 0,
+      LineHeight: o.scale * o.lineHeight,   // which is quoted at 1x
+      WidthScale: o.widthScale,
+      LineOffset: o.lineOffset,
+      Anchor: { X: 0, Y: 0 },
+      Offset: b.offset,
+      Color: { R: 255, G: 255, B: 255, A: 255 },
+      MaterialSlider: o.materialSlider,
+      ShadingWidth: 2,
+      OutlineColor: { R: 0, G: 0, B: 0, A: 255 },
+      OutlineWidth: 2,
+      ScuffWidth: 0,
+      GraffitiDepthLimit: o.graffitiDepth,
+      GraffitiAngleLimit: o.graffitiAngle,
+      GraffitiLayer: o.graffitiLayer,
+      bEnabled: true,
+      Face: b.shape.face,
+      bAlignToWedge: false,
+      bOverrideColor: true,
+      Typeface: 0,
+      Billboard: 0,
+      Material: o.material,
+      Shading: 0,
+      bFlipShading: false,
+      Outline: 0,
+      bSharpCorners: true,
+      bSharpOutlines: true,
+      bOverrideOutlineColor: true,
+      bForeground: false,
+    },
+  };
 }
 
 const GREEN = [0, 255, 0];
@@ -1235,23 +1258,7 @@ function doRun() {
     return;
   }
 
-  /* Rasterising is only worth redoing when the size or the filter changed, and
-     handing convert the same array is also what lets it reuse the pixel
-     stage when only a component setting moved. */
-  const rkey = w + "/" + h + "/" + ($("smooth").checked ? 1 : 0);
-  let data;
-  if (state.raster && state.raster.key === rkey) data = state.raster.data;
-  else {
-    const c = document.createElement("canvas");
-    c.width = w; c.height = h;
-    const ctx = c.getContext("2d", { willReadFrequently: true });
-    ctx.imageSmoothingEnabled = $("smooth").checked;
-    ctx.imageSmoothingQuality = "high";
-    ctx.clearRect(0, 0, w, h);
-    ctx.drawImage(state.bitmap, 0, 0, w, h);
-    data = ctx.getImageData(0, 0, w, h).data;
-    state.raster = { key: rkey, data };
-  }
+  const data = rasterise(w, h);
   state.data = data;
 
   /* A slow run blocks everything, so put a marker up first and let the browser
@@ -1288,6 +1295,24 @@ function doRun() {
     showStats();
     $("busy").hidden = true;
   }
+}
+
+/* The image at this resolution. Only worth redoing when the size or the filter
+   changed, and handing convert the same array is also what lets it reuse the
+   pixel stage when only a component setting moved. */
+function rasterise(w, h) {
+  const smooth = $("smooth").checked;
+  const key = w + "/" + h + "/" + smooth;
+  if (state.raster && state.raster.key === key) return state.raster.data;
+  const c = document.createElement("canvas");
+  c.width = w; c.height = h;
+  const ctx = c.getContext("2d", { willReadFrequently: true });
+  ctx.imageSmoothingEnabled = smooth;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(state.bitmap, 0, 0, w, h);
+  const data = ctx.getImageData(0, 0, w, h).data;
+  state.raster = { key, data };
+  return data;
 }
 
 function opts() {
