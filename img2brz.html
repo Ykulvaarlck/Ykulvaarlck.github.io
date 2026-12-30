@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "1.28.1";</script>
+<script>var IMG2BRZ_VERSION = "1.28.2";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -797,8 +797,11 @@ function planAnchors(chunks, opts) {
      picture spilling past the bottom and right edges by under 2cm rather than
      leaving a strip of the box empty. Everything the layout needs, the anchor
      cells and the marker alike, then lands on one grid. */
-  const boxW = 2 * Math.max(1, Math.floor(w * px / 2));
-  const boxH = 2 * Math.max(1, Math.floor(h * px / 2));
+  /* The hair of slack is for sizes meant to be whole that come out just under,
+     like 29.999..., which would otherwise lose an entire cube. */
+  const cubes = len => Math.max(1, Math.floor((len + 0.01) / 2));
+  const boxW = 2 * cubes(w * px);
+  const boxH = 2 * cubes(h * px);
   const u0 = -boxW, v0 = boxH;
 
   // cell centers sit a centimeter inside each edge of the box
