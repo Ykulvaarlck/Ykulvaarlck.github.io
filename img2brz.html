@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "2.1.4";</script>
+<script>var IMG2BRZ_VERSION = "2.1.5";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1020,20 +1020,20 @@ const GAME_VERSION = "CL15526";
    Characters are 500 wide. The hyphen spans 64 to 436 and 305 to 375, so it is
    372 by 70. The block fills the width and spans -285 to 965.
 
-   Hyphens that only touch leave pinholes at some pixel corners, so they are
-   drawn slightly larger than the pixel. */
+   The game rounds the position of each character a little, which leaves hairline
+   gaps between hyphens that only touch. So they are spaced 95/256 em apart
+   instead of 372/1000, an overlap of 0.24%. In game, 0.11% still had gaps, and
+   more than needed flickers up close. Rows don't need any. */
 const FONT = "IosevkaTerm";
-const OVERLAP = 0.005;          // of a pixel
-const DRAWN = 1 + OVERLAP;
+const HYPHEN_STEP = 95 / 256;   // em
 const PIXEL = {
   glyph: HYPHEN,
-  lineHeight: 2 * DRAWN * 743 / 70,
-  widthScale: 70 / 372,
-  lineOffset: 32 * 0.07 / DRAWN - 40,
-  kerning: 32 * (0.372 / DRAWN - 0.5),
-  // the extra is split evenly between opposite sides
-  baseX: -2 * DRAWN * 64 / 372 - OVERLAP,
-  baseY: 2 * DRAWN * (735 - 375) / 70 + OVERLAP,
+  lineHeight: 2 * 743 / 70,
+  widthScale: 0.07 / HYPHEN_STEP,
+  lineOffset: 32 * 0.07 - 40,
+  kerning: 32 * (HYPHEN_STEP - 0.5),
+  baseX: 1 - 2 * (0.064 + 0.372 / 2) / HYPHEN_STEP,   // centers the ink
+  baseY: 2 * (735 - 375) / 70,
 };
 const BIG_PIXEL = {
   glyph: BLOCK,
