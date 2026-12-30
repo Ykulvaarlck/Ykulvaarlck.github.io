@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "1.27.0";</script>
+<script>var IMG2BRZ_VERSION = "1.28.0";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -265,6 +265,10 @@ to save one color tag. Higher merges more.">Quality</abbr> <span class="hint" id
 
     <div class="panel">
       <h2>Component</h2>
+      <div class="row">
+        <label for="sticker">Sticker mode <span class="hint">image is flat against the wall</span></label>
+        <input type="checkbox" id="sticker">
+      </div>
       <div class="row">
         <label for="material">Material</label>
         <select id="material">
@@ -1212,7 +1216,8 @@ function opts() {
     lambda: lambdaOf(+$("lam").value),
     limit: Math.max(100, +$("limit").value || 32768),
     baseX: +$("baseX").value || 0,
-    baseZ: +$("baseZ").value || 0,
+    // a sticker is drawn on the plane of the bricks' back instead of their front
+    baseZ: (+$("baseZ").value || 0) - ($("sticker").checked ? 2 * MICRO_HALF : 0),
     baseY: +$("baseY").value || 0,
     lineHeight: +$("lineHeight").value || LINE_HEIGHT,
     widthScale: +$("widthScale").value || 0.248,
@@ -1659,7 +1664,7 @@ wheelable("alpha", showAlpha, 16);
 wheelable("pps", applyPps, 1, 0.01);
 wheelable("down", applyFactor, 1, 0.01);
 ["smooth", "hex4", "limit", "baseX", "baseY", "lineHeight", "widthScale", "lineOffset", "kerning",
- "font", "showAnchors", "gDepth", "gAngle", "gLayer", "baseZ"].forEach(id => {
+ "font", "sticker", "showAnchors", "gDepth", "gAngle", "gLayer", "baseZ"].forEach(id => {
   $(id).addEventListener("input", run);
   $(id).addEventListener("change", run);
 });
