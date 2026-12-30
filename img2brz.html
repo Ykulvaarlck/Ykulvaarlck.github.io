@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "2.0.0";</script>
+<script>var IMG2BRZ_VERSION = "2.1.0";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -367,8 +367,8 @@ Higher protects flat areas more, and gives up busy ones sooner.">Flatness weight
 <script>
 /* img2brz turns an image into a Brickadia prefab.
 
-   The picture is drawn as text. Every pixel is a "━", squashed square, and
-   <color> tags set its color. A text component only holds 32 KiB, so the text
+   The picture is drawn as text. Every pixel is a hyphen, squashed square,
+   and <color> tags set its color. A text component only holds 32 KiB, so the text
    is cut into chunks, and each chunk gets its own tiny invisible brick.
 
    convert() does all of it, in four stages:
@@ -394,8 +394,8 @@ Higher protects flat areas more, and gives up busy ones sooner.">Flatness weight
    the user. */
 
 // ===== CORE START (no DOM in here, so it also runs in node) =====
-const EM = "\u2003";      // em space, one transparent pixel
-const BAR = "\u2501";     // heavy horizontal bar, one opaque pixel
+const SPACE = " ";        // one transparent pixel
+const HYPHEN = "-";       // one opaque pixel
 const BLOCK = "\u2588";   // full block, the same for very large pixels
 const BR = "\r";          // the game turns \n into \r\n, so \r alone costs one char
 const MICRO_HALF = 1;     // a 0.2x0.2x0.2 micro is 2cm across, so 1cm each way
@@ -423,7 +423,8 @@ function convert(data, w, h, o, memo) {
   const placed = placeBricks(chunks, {
     w, h, px,
     baseZ: o.baseZ,
-    baseY: o.baseY * scale,   // scales with the text
+    baseX: o.baseX * scale,   // these scale with the text
+    baseY: o.baseY * scale,
     planeY: 0,
   });
   const { save, write } = buildSave(placed, Object.assign({ scale }, o));
@@ -687,25 +688,24 @@ function segment(points, beta) {
    stays with the pixel it colors, and every chunk starts without a color.
 
    The game limits components by UTF-8 bytes, so all lengths here are bytes. */
-const GLYPH_BYTES = 3;        // the same for EM, BAR and BLOCK
-const BR_BYTES = 1;           // \r
 function encode(cells, palette, rowEnd, w, h, limit, short, glyph) {
   const tagLen = short ? 13 : 16;             // <color="rgb"> or <color="rrggbb">
-  const worst = tagLen + GLYPH_BYTES;
+  const glyphLen = glyph === BLOCK ? 3 : 1;   // everything else is ASCII
+  const worst = tagLen + glyphLen;
   const chunks = [];
   let ch = null, tags = 0;
 
   const open = (row, col) => {
-    if (col * GLYPH_BYTES + worst > limit) {
+    if (col + worst > limit) {
       throw new Error(
         "A single row needs more bytes than one component holds. " +
         "With " + tagLen + "-byte color tags the widest workable image is " +
-        Math.floor((limit - worst) / GLYPH_BYTES) + " pixels; this one is " + w +
+        (limit - worst) + " pixels; this one is " + w +
         ". Raise the downsample factor to resample it smaller."
       );
     }
     ch = { startRow: row, text: "", len: 0, color: -1 };
-    if (col > 0) { ch.text = EM.repeat(col); ch.len = col * GLYPH_BYTES; }
+    if (col > 0) { ch.text = SPACE.repeat(col); ch.len = col; }
     chunks.push(ch);
     return ch;
   };
@@ -715,8 +715,8 @@ function encode(cells, palette, rowEnd, w, h, limit, short, glyph) {
 
   for (let y = 0; y < h; y++) {
     if (!freshRow) {
-      if (ch.len + BR_BYTES > limit) { open(y, 0); freshRow = true; }
-      else { ch.text += BR; ch.len += BR_BYTES; }
+      if (ch.len + 1 > limit) { open(y, 0); freshRow = true; }
+      else { ch.text += BR; ch.len++; }
     }
     const base = y * w;
     const end = rowEnd[y];
@@ -724,9 +724,9 @@ function encode(cells, palette, rowEnd, w, h, limit, short, glyph) {
     while (x < end) {
       const c = cells[base + x];
       let piece, cost;
-      if (c < 0) { piece = EM; cost = GLYPH_BYTES; }
-      else if (c === ch.color) { piece = glyph; cost = GLYPH_BYTES; }
-      else { piece = '<color="' + palette[c] + '">' + glyph; cost = tagLen + GLYPH_BYTES; }
+      if (c < 0) { piece = SPACE; cost = 1; }
+      else if (c === ch.color) { piece = glyph; cost = glyphLen; }
+      else { piece = '<color="' + palette[c] + '">' + glyph; cost = tagLen + glyphLen; }
       if (ch.len + cost > limit) { open(y, x); freshRow = true; continue; }
       ch.text += piece;
       ch.len += cost;
@@ -782,7 +782,7 @@ function placeBricks(chunks, opts) {
    Without the seat, many chunks in a few rows would push the last ones out of
    the bottom. The first brick always gets the top left corner. */
 function placeText(chunks, boxW, boxH, opts) {
-  const { h, px, baseY, baseZ, planeY } = opts;
+  const { h, px, baseX, baseY, baseZ, planeY } = opts;
   const n = chunks.length;
   const rows = boxH / 2;
   const cols = Math.min(boxW / 2, Math.max(1, Math.ceil(n / rows)));
@@ -803,7 +803,7 @@ function placeText(chunks, boxW, boxH, opts) {
       position: [2 * col + MICRO_HALF, planeY, boxH - 2 * row - MICRO_HALF],
       // from the brick's top left corner to where its text starts
       offset: {
-        X: trim(-2 * col),
+        X: trim(-2 * col + baseX),
         Y: trim(2 * row - chunk.startRow * px + baseY),
         Z: trim(baseZ || 0),
       },
@@ -958,7 +958,7 @@ function textComponent(b, o) {
       Font: 0,
       Rotation: b.shape.turn,
       Skew: 0,
-      Kerning: 0,
+      Kerning: o.kerning,
       LineHeight: o.scale * o.lineHeight,   // which is quoted at 1x
       WidthScale: o.widthScale,
       LineOffset: o.lineOffset,
@@ -1003,25 +1003,38 @@ const GAME_VERSION = "CL15526";
 
 /* How a pixel is drawn, for pixels of 2cm. scale takes care of other sizes.
 
-   The game clamps text size to between 0.1 and 200cm. A thin bar needs much
+   The game clamps text size to between 0.1 and 200cm. A thin hyphen needs much
    larger text than a full block for the same pixel, which allows smaller
-   pixels. Above 1 stud per pixel the text would get too large, and the full
-   block is used.
+   pixels. It's also a single byte. Very large pixels would need too large an
+   offset, so they use the block.
 
    The values follow from the font, in thousandths of an em. Text size is the
    height of "Hello", 743, and the text hangs from the top of it, at 735. Rows
-   are 40/32 em apart, and LineOffset adds 1/32 em per unit. The bar is 500 wide
-   and spans 278 to 402, so it is 124 high:
+   are 40/32 em apart, and LineOffset adds 1/32 em per unit. Kerning adds the
+   same between characters, and is scaled by WidthScale.
 
-     lineHeight   2cm * 743 / 124
-     widthScale   124 / 500
-     lineOffset   32 * 0.124 - 40
-     baseY        2cm * (735 - 402) / 124
-
-   The block is 500 wide and spans -285 to 965. */
+   Characters are 500 wide. The hyphen spans 64 to 436 and 305 to 375, so it is
+   372 by 70. The block fills the width and spans -285 to 965. */
 const FONT = "IosevkaTerm";
-const PIXEL = { glyph: BAR, lineHeight: 11.983871, widthScale: 0.248, lineOffset: -36.032, baseY: 5.370968 };
-const BIG_PIXEL = { glyph: BLOCK, lineHeight: 1.1888, widthScale: 2.5, lineOffset: 0, baseY: -0.368 };
+const PIXEL = {
+  glyph: HYPHEN,
+  lineHeight: 2 * 743 / 70,
+  widthScale: 70 / 372,
+  lineOffset: 32 * 0.07 - 40,
+  kerning: 32 * (0.372 - 0.5),
+  baseX: -2 * 64 / 372,
+  baseY: 2 * (735 - 375) / 70,
+};
+const BIG_PIXEL = {
+  glyph: BLOCK,
+  lineHeight: 2 * 743 / 1250,
+  widthScale: 1250 / 500,
+  lineOffset: 0,
+  kerning: 0,
+  baseX: 0,
+  baseY: 2 * (735 - 965) / 1250,
+};
+const BIG_PIXEL_BELOW = 2;      // pixels per stud
 
 /* The prefab's bounds, which cover the bricks but not the text, as in game.
 
@@ -1163,7 +1176,7 @@ function hex3(r, g, b) {
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { convert, encode, readCells, placeBricks, buildSave, makePrefab, pixelKey, EM, BAR, BLOCK, PIXEL, BIG_PIXEL, BR };
+  module.exports = { convert, encode, readCells, placeBricks, buildSave, makePrefab, pixelKey, SPACE, HYPHEN, BLOCK, PIXEL, BIG_PIXEL, BR };
 }
 // ===== CORE END =====
 
@@ -1318,7 +1331,7 @@ function opts() {
     graffitiLayer: Math.round(clamp(+$("gLayer").value || 0, 0, 255)),
     showBricks: $("showBricks").checked,
     name: state.name,
-  }, pps < 1 ? BIG_PIXEL : PIXEL);
+  }, pps < BIG_PIXEL_BELOW ? BIG_PIXEL : PIXEL);
 }
 
 
