@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "1.30.3";</script>
+<script>var IMG2BRZ_VERSION = "1.30.4";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -163,6 +163,9 @@ dl.stats > dt:nth-of-type(even), dl.stats > dt:nth-of-type(even) + dd{background
 .note.bad{border-color:var(--error)}
 details{margin:0}
 hr.split{border:0; border-top:2px solid var(--el-header); margin:12px 0 8px}
+.notes h3{margin:18px 0 4px; font-size:15px; font-weight:700; color:#fff}
+.notes h3:first-of-type{margin-top:0}
+.notes code{background:var(--bg-secondary); border-radius:4px; padding:1px 5px; font-size:13px}
 .notes p{margin:0 0 10px; max-width:78ch; color:var(--text); font-weight:400; font-size:15px; line-height:1.45}
 .notes p:last-child{margin-bottom:0}
 abbr{text-decoration:underline dotted; text-underline-offset:3px; cursor:help}
@@ -203,11 +206,19 @@ kbd{font-family:var(--font); background:var(--el); color:#fff; border-radius:4px
   <div class="panel notes">
     <details>
     <summary><h2>How it works</h2></summary>
-    <p>Width and height set how big the picture is drawn, not how many pixels it has: they change the text size and leave the resolution alone. "Pixels per stud"/"Downsample factor" let you downsample the image, and "Reset" puts it back at full resolution.</p>
+    <h3>What it does</h3>
+    <p>This turns an image into a prefab for Brickadia. The picture is made of text: every pixel is a colored character, on text components attached to tiny invisible bricks. A big image takes a few hundred bricks instead of hundreds of thousands.</p>
 
-    <p>Pixels get turned into text components on bricks, packed on the left side of the prefab. They are placed approximately where the pixels themselves lie in-world. When the selected size is not a multiple of micro in size, the image slightly extends outside the prefab on the bottom and right sides. An invisible red brick is added as padding in the bottom right corner, to make the prefab's size match the image's.</p>
+    <h3>Using it</h3>
+    <p>Load an image, choose a size, and save. Then paste the .brz file in-game, or put it in your Prefabs folder.</p>
+    <p>While placing it, green marks the left side and red marks the bottom right corner.</p>
 
-    <p>Lowering the quality merges adjacent pixels' colors, using fewer color tags and allowing you to save on bricks. The <abbr title="Pruned Exact Linear Time">PELT</abbr> algorithm is used to pick the best-looking way to do this, depending on the quality.</p>
+    <h3>Using fewer bricks</h3>
+    <p>Bigger pictures don't need more bricks, but higher resolutions and more colors do. Lowering the quality merges similar colors, mostly where you won't notice. Raising the downsample factor lowers the resolution.</p>
+
+    <h3>Details</h3>
+    <p>A text component holds 32 KiB, so the image is split over as many as it needs. Every change of color costs a <code>&lt;color="RRGGBB"&gt;</code> tag, and the best places to change color are picked using the <a href="https://arxiv.org/abs/1101.1438" target="_blank" rel="noopener"><abbr title="Pruned Exact Linear Time">PELT</abbr> algorithm</a>. Differences in flat areas count more, since that's where you'd see them.</p>
+    <p>Bricks are placed on a 2cm grid, so if the size isn't a multiple of that, the image sticks out slightly at the bottom and/or right.</p>
     </details>
   </div>
   </div>
