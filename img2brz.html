@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "2.1.0";</script>
+<script>var IMG2BRZ_VERSION = "2.1.1";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1009,9 +1009,10 @@ const GAME_VERSION = "CL15526";
    offset, so they use the block.
 
    The values follow from the font, in thousandths of an em. Text size is the
-   height of "Hello", 743, and the text hangs from the top of it, at 735. Rows
-   are 40/32 em apart, and LineOffset adds 1/32 em per unit. Kerning adds the
-   same between characters, and is scaled by WidthScale.
+   height of "Hello", which is 743 (the rule comes from Zeblote). The text hangs
+   from the top of it, at 735. Rows are 40/32 em apart, and LineOffset adds 1/32
+   em per unit. Kerning adds the same between characters, and is scaled by
+   WidthScale.
 
    Characters are 500 wide. The hyphen spans 64 to 436 and 305 to 375, so it is
    372 by 70. The block fills the width and spans -285 to 965. */
@@ -1593,7 +1594,7 @@ const showAlpha = () => { $("alphaOut").textContent = $("alpha").value; run(); }
 const showSlider = () => { showMaterial(); run(); };
 
 /* These ignore the intensity. */
-const FLAT_MATERIALS = [0, 1, 2];   // unlit, graffiti, plastic
+const FLAT_MATERIALS = [0, 2];   // unlit, plastic
 const GRAFFITI = 1;
 function showMaterial() {
   const m = +$("material").value;
