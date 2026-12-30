@@ -322,8 +322,8 @@ kbd{font-family:var(--font); background:var(--el); color:#fff; border-radius:4px
           <input type="checkbox" id="hex4">
         </div>
         <div class="row">
-          <label for="showAnchors">Show bricks <span class="hint">text and padding bricks</span></label>
-          <input type="checkbox" id="showAnchors">
+          <label for="showBricks">Show bricks <span class="hint">text and padding bricks</span></label>
+          <input type="checkbox" id="showBricks">
         </div>
 
         <hr class="split">
@@ -397,10 +397,8 @@ function oklab(r, g, b, o) {
   o[2] = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s;
   return o;
 }
-/* Linear light back to a byte. This runs on every color a run considers, so
-   it is a table rather than three pow calls; the result is rounded to a byte
-   either way, and the fit check downstream measures the byte that comes out,
-   so the table can only change which color is picked, never the bound. */
+/* Linear light back to a byte. A table rather than three pow calls, since the
+   result is rounded to a byte either way. */
 const LIN_BYTE = new Uint8Array(4097);
 for (let i = 0; i <= 4096; i++) {
   const c = i / 4096;
@@ -461,8 +459,8 @@ function oklabToRgb(L, A, B, short, o) {
   return o;
 }
 
-/* Turns a stretch of the reading order into
-   one painted color, records what the tag was, and keeps the error tally. */
+/* Turns a stretch of the reading order into one painted color, records what the
+   tag was, and keeps the error tally. */
 function makePainter(data, w, alphaThreshold, short, weights, cells, palette, shown) {
   const hex = short ? hex3 : hex6;
   const src = [0, 0, 0], plab = [0, 0, 0];
@@ -518,10 +516,9 @@ function readCells(data, w, h, o) {
   const painter = makePainter(data, w, alphaThreshold, short, weights, cells, palette, shown);
   // the reported error is always weighted at strength 1, so that results made
   // with different strengths can be compared
-  const strength = o.flat === undefined ? 1 : o.flat;
-  const pull = strength === 1 ? weights : weights.map(v => Math.pow(v, strength));
-  const runs = mergePelt(data, w, h, o, pull, painter);
-  return Object.assign({ cells, palette, rowEnd, shown, runs }, painter.stats());
+  const pull = o.flat === 1 ? weights : weights.map(v => Math.pow(v, o.flat));
+  mergePelt(data, w, h, o, pull, painter);
+  return Object.assign({ cells, palette, rowEnd, shown }, painter.stats());
 }
 
 /* How much a pixel's error counts. PELT sees one row at a time, so it can't tell
@@ -614,7 +611,7 @@ function mergePelt(data, w, h, o, weights, painter) {
     const c = (data[i * 4] << 16) | (data[i * 4 + 1] << 8) | data[i * 4 + 2];
     if (c !== last) { n++; last = c; }
   }
-  if (!n) return 0;
+  if (!n) return;
   const at = new Int32Array(n), pN = new Float64Array(n + 1);
   const pL = new Float64Array(n + 1), pA = new Float64Array(n + 1);
   const pB = new Float64Array(n + 1), pQ = new Float64Array(n + 1);
@@ -690,17 +687,17 @@ function mergePelt(data, w, h, o, weights, painter) {
     oklabToRgb((pL[t] - pL[s]) / m, (pA[t] - pA[s]) / m, (pB[t] - pB[s]) / m, short, out);
     painter.paint(at[s], t < n ? at[t] : total, out[0], out[1], out[2]);
   }
-  return cuts.length - 1;
 }
 
 /* Greedy pack into components. A color tag and the pixel it applies to are
    one indivisible unit, so a split never lands inside a tag or orphans one.
-   Color is sticky within a component and resets at every boundary. */
-/* The game limits a component to a number of UTF-8 bytes, not characters,
-   and the two glyphs are not cheap there: both sit in the three-byte range.
+   Color is sticky within a component and resets at every boundary.
+
+   The game limits a component to a number of UTF-8 bytes, not characters, and
+   the glyphs are not cheap there: they all sit in the three-byte range.
    The line break and the tags are plain ASCII, one byte a character. Every
    length below is in bytes. */
-const GLYPH_BYTES = 3;        // U+2003 and U+2588 alike
+const GLYPH_BYTES = 3;        // the same for EM, BAR and BLOCK
 const BR_BYTES = 1;           // \r
 
 function encode(cells, palette, rowEnd, w, h, limit, short, glyph) {
@@ -753,7 +750,6 @@ function encode(cells, palette, rowEnd, w, h, limit, short, glyph) {
   return { chunks, tags };
 }
 
-/* Text right runs along world -X, up along world +Z. */
 /* Set once at the top of the file. Outside a browser, where that script has
    not run, this reads as "dev". */
 const VERSION = typeof IMG2BRZ_VERSION === "string" ? IMG2BRZ_VERSION : "dev";
@@ -779,25 +775,15 @@ const VERSION = typeof IMG2BRZ_VERSION === "string" ? IMG2BRZ_VERSION : "dev";
 const FONT = "IosevkaTerm";
 const PIXEL = { glyph: BAR, lineHeight: 11.983871, widthScale: 0.248, lineOffset: -36.032, baseY: 5.370968 };
 const BIG_PIXEL = { glyph: BLOCK, lineHeight: 1.1888, widthScale: 2.5, lineOffset: 0, baseY: -0.368 };
-const RIGHT_X = -1;
 
 /* The client that wrote the reference clipboards. Cosmetic, but brs-js's
    default of CL0 marks the bundle as coming from nowhere. */
 const GAME_VERSION = "CL15526";
 
-/* One anchor micro per component. It wants to sit exactly where that
-   component's text starts drawing: the left edge of its first row, which
-   makes both offsets zero. If that cell is taken it looks for the nearest
-   free one, and it never leaves the picture's own rectangle, so the bottom
-   rows do not hang a micro out below the image. Wherever it ends up, its
-   offset is measured from there, so the text still lands on the pixel it
-   belongs to.
-
-   In-plane coordinates: u runs right along the text, v runs up. */
 /* Micros can't overlap, but six micro wedges share one 2cm cube without
    touching, and together they fill it exactly. Each is turned so its text
-   reads upright on the same plane a plain micro's does, so an anchor's offset
-   doesn't depend on which of these carries it. The last two only get there
+   reads upright on the same plane a plain micro's does, so a text brick's
+   offset doesn't depend on which of these it is. The last two only get there
    with their text turned by 180 degrees, so they come last. The two marked
    front are the ones whose faces make up the front of a full cube. */
 const MICRO = { asset: 0, direction: 4, rotation: 3, face: 1, turn: 0 };
@@ -816,62 +802,54 @@ const BRICK_ASSETS = [
   "PB_DefaultMicroWedgeHalfInnerCorner",
 ];
 
-/* One anchor micro per component, laid out on a 2cm grid over the picture.
+/* One text brick per component, on a 2cm grid over the picture.
 
-   The old rule put each anchor where its own text starts and shoved it aside
-   when that cell was taken, which piled anchors up wherever chunks were
-   densest and left the last rows trailing far to the right. This one decides
-   the shape first: enough columns for every anchor to fit in the rows the
-   picture has, then each anchor's wanted row comes from mapping its start row
-   across the whole picture height onto those rows.
+   The shape comes first: enough columns for every brick to fit in the rows the
+   picture has, sharing cubes between wedges if that isn't enough. Then each
+   brick asks for a row by mapping its start row across the picture's height.
 
-   Placing them is one forward pass over two positions per anchor. Its seat is
-   where it would sit if every anchor were packed against the bottom right,
-   filling right to left and bottom to top. Its wanted cell is the first
-   column of the row it asks for. Each anchor takes the earlier of the two,
-   never before the anchor ahead of it, so a crowd wanting one row fills that
-   row from the left and spills down, but only as far as its seat.
+   Placing them is one forward pass over two positions per brick. Its seat is
+   where it would sit if every brick were packed against the bottom right. Its
+   wanted cell is the first column of the row it asks for. Each takes the
+   earlier of the two, never before the one ahead of it, so a crowd wanting one
+   row fills it from the left and spills down, but only as far as its seat.
 
    The seat is what keeps the picture evenly covered. Without it a dense band
-   cascades downward until the surplus falls off the bottom edge; with it the
-   bottom rows stay packed and the overflow spreads back up. The first anchor
-   still lands on the top left cell: its text starts there and nothing
-   precedes it.
+   cascades downward until the surplus falls off the bottom edge. The first
+   brick always lands on the top left cell.
 
-   Wherever it lands, its offset is measured from there, so the text still
-   draws on the pixel it belongs to. */
-function planAnchors(chunks, opts) {
+   Wherever a brick lands, its offset is measured from there, so the text still
+   draws on the pixels it belongs to. */
+function placeBricks(chunks, opts) {
   const { w, h, px, baseY, baseZ, planeY } = opts;
 
   /* Bricks are 2cm cubes and the game places them best on a 2cm grid, so the
      box they cover is a whole number of them, floored rather than rounded up.
      The picture's top left corner is pinned to that box's, which leaves the
      picture spilling past the bottom and right edges by under 2cm rather than
-     leaving a strip of the box empty. Everything the layout needs, the anchor
-     cells and the marker alike, then lands on one grid. */
-  /* The hair of slack is for sizes meant to be whole that come out just under,
+     leaving a strip of the box empty. Every brick then lands on one grid.
+
+     The hair of slack is for sizes meant to be whole that come out just under,
      like 29.999..., which would otherwise lose an entire cube. */
   const cubes = len => Math.max(1, Math.floor((len + 0.01) / 2));
   const boxW = 2 * cubes(w * px);
   const boxH = 2 * cubes(h * px);
-  const u0 = -boxW, v0 = boxH;
-
+  
   // cell centers sit a centimeter inside each edge of the box
   const box = { xMin: MICRO_HALF, xMax: boxW - MICRO_HALF,
                 zMin: MICRO_HALF, zMax: boxH - MICRO_HALF };
-  const roomy = box.xMin <= box.xMax && box.zMin <= box.zMax;
 
   const rows = boxH / 2, colsFit = boxW / 2;
   const n = chunks.length;
   const cols = Math.min(colsFit, Math.max(1, Math.ceil(n / rows)));
 
   const taken = new Set();
-  const out = [];
+  const textBricks = [];
   let outside = 0;
 
-  // share cubes only once there are more anchors than cubes
+  // share cubes only once there are more text bricks than cubes
   const perCube = Math.min(WEDGES.length, Math.max(1, Math.ceil(n / (rows * cols))));
-  const wide = cols * perCube;                        // anchors per row of cubes
+  const wide = cols * perCube;                        // text bricks per row of cubes
   const cells = rows * wide;
   const inCube = new Map();
   let prev = -1;
@@ -884,7 +862,7 @@ function planAnchors(chunks, opts) {
     prev = at;
     const r = (at / wide) | 0, col = ((at - r * wide) / perCube) | 0;
     const x = 2 * col + MICRO_HALF;                   // right runs along +X
-    const z = v0 - 2 * r - MICRO_HALF;
+    const z = boxH - 2 * r - MICRO_HALF;
     taken.add(x + "," + z);
     if (x < box.xMin || x > box.xMax || z < box.zMin || z > box.zMax) outside++;
 
@@ -892,13 +870,13 @@ function planAnchors(chunks, opts) {
        is. Both sit on the grid, so these come out exact. */
     const key = x + "," + z;
     if (!inCube.has(key)) inCube.set(key, []);
-    inCube.get(key).push(out.length);
-    out.push({
+    inCube.get(key).push(textBricks.length);
+    textBricks.push({
       position: [x, planeY, z],
       offset: {
-        X: round4(-2 * col),
-        Y: round4(2 * r - c.startRow * px + baseY),
-        Z: round4(baseZ || 0),        // a flat nudge out of the face, unscaled
+        X: trim(-2 * col),
+        Y: trim(2 * r - c.startRow * px + baseY),
+        Z: trim(baseZ || 0),        // a flat nudge out of the face, unscaled
       },
       chunk: c,
     });
@@ -909,131 +887,106 @@ function planAnchors(chunks, opts) {
      the front of each cube. That takes a full cube, so whichever wedges have no
      text to carry are added without any. */
   const thin = boxW === 2;
-  const fillers = [];
+  const fillerBricks = [];
   for (const ids of inCube.values()) {
     ids.forEach((id, k) => {
-      const a = out[id];
-      a.brick = thin || ids.length > 1 ? WEDGES[k] : MICRO;
-      a.green = thin ? !!a.brick.front : a.position[0] === MICRO_HALF;
+      const b = textBricks[id];
+      b.shape = thin || ids.length > 1 ? WEDGES[k] : MICRO;
+      b.green = thin ? !!b.shape.front : b.position[0] === MICRO_HALF;
     });
-    if (thin) for (let k = ids.length; k < WEDGES.length; k++) fillers.push({
-      position: out[ids[0]].position.slice(), brick: WEDGES[k], green: !!WEDGES[k].front,
+    if (thin) for (let k = ids.length; k < WEDGES.length; k++) fillerBricks.push({
+      position: textBricks[ids[0]].position.slice(), shape: WEDGES[k], green: !!WEDGES[k].front,
     });
   }
 
   /* The red brick pads the bricks' bounding box out to the picture: it holds the
-     bottom right corner, and the first anchor always holds the top left. It
+     bottom right corner, and the first text brick always holds the top left. It
      fills up to a quarter of the picture and no more, because a brick in one
      quarter ends up in a different corner for every way the prefab can be
      turned or flipped, which shows how it's being placed at any size.
 
      It starts as one micro in the corner, then grows up and then left until it
-     has its quarter or an anchor is in the way. Growth is in 2cm steps to keep
-     the center and half extents whole. It's skipped when there's an anchor in
-     the corner already. */
-  const markers = [];
-  let corner = null;
-  if (roomy && free(taken, box.xMax, box.zMin)) {
-    let x0 = box.xMax - MICRO_HALF, x1 = box.xMax + MICRO_HALF;
-    let z0 = box.zMin - MICRO_HALF, z1 = box.zMin + MICRO_HALF;
-    const zTop = z0 + boxH / 2, xLeft = x1 - boxW / 2;
-    const clear = (ax0, ax1, az0, az1) => !out.some(a =>
-      a.position[0] >= ax0 && a.position[0] <= ax1 &&
-      a.position[2] >= az0 && a.position[2] <= az1);
-
-    while (z1 + 2 <= zTop && clear(x0, x1, z1, z1 + 2)) z1 += 2;
-    while (x0 - 2 >= xLeft && clear(x0 - 2, x0, z0, z1)) x0 -= 2;
-
-    taken.add(box.xMax + "," + box.zMin);
-    corner = {
-      position: [(x0 + x1) / 2, planeY, (z0 + z1) / 2],
-      size: [(x1 - x0) / 2, MICRO_HALF, (z1 - z0) / 2],
-      span: [x0, x1, z0, z1],
-    };
-    markers.push(corner);
+     has its quarter or a text brick is in the way. Growth is in 2cm steps to keep
+     the center and half extents whole. It's skipped when there's a text
+     brick in the corner already. */
+  const padding = [];
+  let x0 = boxW;                      // left edge of the red brick
+  if (!taken.has(box.xMax + "," + box.zMin)) {
+    x0 -= 2;
+    let z1 = 2;
+    const clear = (ax0, ax1, az0, az1) => !textBricks.some(b =>
+      b.position[0] > ax0 && b.position[0] < ax1 &&
+      b.position[2] > az0 && b.position[2] < az1);
+    while (z1 + 2 <= boxH / 2 && clear(x0, boxW, z1, z1 + 2)) z1 += 2;
+    while (x0 - 2 >= boxW / 2 && clear(x0 - 2, x0, 0, z1)) x0 -= 2;
+    padding.push({
+      position: [(x0 + boxW) / 2, planeY, z1 / 2],
+      size: [(boxW - x0) / 2, MICRO_HALF, z1 / 2],
+    });
   }
 
-  // and a single micro in the bottom left, where the first one did not reach
-  if (roomy && free(taken, box.xMin, box.zMin)) {
-    const inside = corner &&
-      box.xMin + MICRO_HALF > corner.span[0] && box.xMin - MICRO_HALF < corner.span[1] &&
-      box.zMin + MICRO_HALF > corner.span[2] && box.zMin - MICRO_HALF < corner.span[3];
-    if (!inside) {
-      taken.add(box.xMin + "," + box.zMin);
-      markers.push({
-        position: [box.xMin, planeY, box.zMin],
-        size: [MICRO_HALF, MICRO_HALF, MICRO_HALF],
-        green: true,
-      });
-    }
-  }
+  // and a single micro in the bottom left, when nothing is there
+  if (x0 > 0 && !taken.has(box.xMin + "," + box.zMin)) padding.push({
+    position: [box.xMin, planeY, box.zMin],
+    size: [MICRO_HALF, MICRO_HALF, MICRO_HALF],
+    green: true,
+  });
 
   /* Nudge the whole grid back into positive coordinates if anything slipped
      out. Moving every brick moves the image with it, since each offset is
      measured from its own brick. */
   let minX = Infinity, minZ = Infinity;
-  for (const a of out) { minX = Math.min(minX, a.position[0]); minZ = Math.min(minZ, a.position[2]); }
+  for (const b of textBricks) { minX = Math.min(minX, b.position[0]); minZ = Math.min(minZ, b.position[2]); }
   const dx = Math.max(0, MICRO_HALF - minX), dz = Math.max(0, MICRO_HALF - minZ);
   if (dx || dz) {
-    for (const a of out) { a.position[0] += dx; a.position[2] += dz; }
-    for (const m of markers) { m.position[0] += dx; m.position[2] += dz; }
-    for (const f of fillers) { f.position[0] += dx; f.position[2] += dz; }
+    for (const b of textBricks) { b.position[0] += dx; b.position[2] += dz; }
+    for (const b of padding) { b.position[0] += dx; b.position[2] += dz; }
+    for (const b of fillerBricks) { b.position[0] += dx; b.position[2] += dz; }
   }
 
-  return { anchors: out, outside, markers, fillers, cols, rows };
+  return { textBricks, fillerBricks, padding, outside };
 }
 
-/* Micros are 2cm cubes, so two of them clash whenever their centers are
-   within 2cm on both in-plane axes, not just when they share a cell. */
-function free(taken, x, z) {
-  for (let dx = -1; dx <= 1; dx++) {
-    for (let dz = -1; dz <= 1; dz++) {
-      if (taken.has((x + dx) + "," + (z + dz))) return false;
-    }
-  }
-  return true;
-}
-
-function round4(v) { return Math.round(v * 1e6) / 1e6; }   // trims float noise, keeps f32 precision
+function trim(v) { return Math.round(v * 1e6) / 1e6; }   // trims float noise, keeps f32 precision
 
 /* The save object plus its write options, ready for writeBrzLegacy. Every
    component field mirrors a clipboard the game itself wrote, with only the
    text, the offsets and the material changed. */
-function buildSave(anchors, opts) {
+function buildSave(placed, opts) {
   const {
     scale, lineHeight, widthScale, lineOffset, material, materialSlider,
-    visibleAnchors, name, markers, fillers,
+    showBricks, name,
     graffitiDepth, graffitiAngle, graffitiLayer,
   } = opts;
 
   const textSize = scale * lineHeight;   // lineHeight is quoted at 1x
 
-  const bricks = [...anchors, ...(fillers || [])].map(a => ({
-    asset_name_index: a.brick.asset,
+  const bricks = [...placed.textBricks, ...placed.fillerBricks].map(b => ({
+    asset_name_index: b.shape.asset,
     size: [MICRO_HALF, MICRO_HALF, MICRO_HALF],
-    position: a.position,
-    direction: a.brick.direction,
-    rotation: a.brick.rotation,
-    collision: visibleAnchors
+    position: b.position,
+    direction: b.shape.direction,
+    rotation: b.shape.rotation,
+    collision: showBricks
       ? { player: true, weapon: true, interaction: true, tool: true, physics: true }
       : { player: false, weapon: false, interaction: false, tool: false, physics: false },
-    visibility: !!visibleAnchors,
+    visibility: !!showBricks,
     material_index: 0,
     material_intensity: 1,
-    color: a.green ? GREEN : [255, 255, 255],
-    components: !a.chunk ? [] : [{
+    color: b.green ? GREEN : [255, 255, 255],
+    components: !b.chunk ? [] : [{
       type: "Component_TextDisplay",
       data: {
-        Text: a.chunk.text,
+        Text: b.chunk.text,
         Font: 0,
-        Rotation: a.brick.turn,
+        Rotation: b.shape.turn,
         Skew: 0,
         Kerning: 0,
         LineHeight: textSize,
         WidthScale: widthScale,
         LineOffset: lineOffset,
         Anchor: { X: 0, Y: 0 },
-        Offset: a.offset,
+        Offset: b.offset,
         Color: { R: 255, G: 255, B: 255, A: 255 },
         MaterialSlider: materialSlider,
         ShadingWidth: 2,
@@ -1044,7 +997,7 @@ function buildSave(anchors, opts) {
         GraffitiAngleLimit: graffitiAngle,
         GraffitiLayer: graffitiLayer,
         bEnabled: true,
-        Face: a.brick.face,
+        Face: b.shape.face,
         bAlignToWedge: false,
         bOverrideColor: true,
         Typeface: 0,
@@ -1061,17 +1014,17 @@ function buildSave(anchors, opts) {
     }],
   }));
 
-  for (const marker of markers || []) bricks.push({
+  for (const b of placed.padding) bricks.push({
     asset_name_index: 0,
-    size: marker.size,
-    position: marker.position,
+    size: b.size,
+    position: b.position,
     direction: 4,
     rotation: 0,   // unrotated, so its extents are world X/Y/Z as measured
     collision: { player: false, weapon: false, interaction: false, tool: false, physics: false },
-    visibility: !!visibleAnchors,
+    visibility: !!showBricks,
     material_index: 0,
     material_intensity: 1,
-    color: marker.green ? GREEN : [255, 0, 0],
+    color: b.green ? GREEN : [255, 0, 0],
   });
 
   // bricks sharing an assembly id are what the game calls grouped
@@ -1143,7 +1096,6 @@ function stamp(d) {
          p(d.getHours()) + "." + p(d.getMinutes()) + "." + p(d.getSeconds());
 }
 
-/* Everything above, in order. */
 /* Every setting the pixel stage reads has to appear here, or flipping one
    silently hands back the previous result. The caller uses it too, to know
    whether a run will redo that stage or coast on the memo. */
@@ -1151,6 +1103,7 @@ function pixelKey(w, h, o) {
   return [w, h, o.alphaThreshold, o.short, o.limit, o.beta, o.flat, o.glyph].join("/");
 }
 
+/* The whole conversion: RGBA bytes and settings in, a save object out. */
 function convert(data, w, h, o, memo) {
   const px = STUD_CM / o.pixelsPerStud;      // world cm covered by one pixel
   const scale = px / 2;                      // 2cm is the 1x pixel these settings were tuned at
@@ -1158,28 +1111,27 @@ function convert(data, w, h, o, memo) {
   /* Reading and packing the pixels is the slow half and only a few settings
      touch it, so hand in a memo object and changing a material stays instant. */
   const key = pixelKey(w, h, o);
-  let shown, tags, chunks, rmse, maxErr, runs;
+  let shown, tags, chunks, rmse, maxErr;
   if (memo && memo.key === key && memo.data === data) {
-    ({ shown, tags, chunks, rmse, maxErr, runs } = memo);
+    ({ shown, tags, chunks, rmse, maxErr } = memo);
   } else {
     const read = readCells(data, w, h, o);
-    shown = read.shown; rmse = read.rmse; maxErr = read.maxErr; runs = read.runs;
+    ({ shown, rmse, maxErr } = read);
     ({ chunks, tags } = encode(read.cells, read.palette, read.rowEnd, w, h, o.limit, o.short, o.glyph));
-    if (memo) Object.assign(memo, { key, data, shown, tags, chunks, rmse, maxErr, runs });
+    if (memo) Object.assign(memo, { key, data, shown, tags, chunks, rmse, maxErr });
   }
-  const { anchors, outside, markers, fillers, cols, rows } = planAnchors(chunks, {
+  const placed = placeBricks(chunks, {
     w, h, px,
     baseZ: o.baseZ,
-    baseY: o.baseY * scale,   // the calibration nudge scales with the text
+    baseY: o.baseY * scale,   // scales with the text
     planeY: 0,
   });
-  const built = buildSave(anchors, Object.assign({ scale, markers, fillers }, o));
-  return { chunks, anchors, outside, markers, cols, rows, shown, tags, rmse, maxErr, runs,
-           px, scale, save: built.save, write: built.write };
+  const { save, write } = buildSave(placed, Object.assign({ scale }, o));
+  return { chunks, outside: placed.outside, shown, tags, rmse, maxErr, save, write };
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { convert, encode, readCells, planAnchors, buildSave, makePrefab, pixelKey, EM, BAR, BLOCK, PIXEL, BIG_PIXEL, BR, RIGHT_X };
+  module.exports = { convert, encode, readCells, placeBricks, buildSave, makePrefab, pixelKey, EM, BAR, BLOCK, PIXEL, BIG_PIXEL, BR };
 }
 // ===== CORE END =====
 
@@ -1210,8 +1162,6 @@ function studsIn(id) {
   const v = parseFloat($(id).value);
   return Number.isFinite(v) && v > 0 ? v : null;
 }
-/* No ceiling here: width and height are authoritative, so a small picture cut
-   from a large image needs whatever density that works out to. */
 /* The game clamps text to between 0.1 and 200cm, so the density has a hard
    ceiling. `state` holds what was asked for, and this is what it comes to: past
    the ceiling the picture is resampled just enough, and since the request is
@@ -1221,12 +1171,10 @@ function studsIn(id) {
    pixels only survive a whole factor. */
 const MIN_TEXT_CM = 0.1;
 const MIN_PPS = 0.03;     // a pixel 33 studs across, just under 200cm text
-function maxPps() {      // a pixel is 10 / pps cm, and lineHeight is for one of 2cm
-  const most = 5 * PIXEL.lineHeight / MIN_TEXT_CM;
-  return most < 1 ? most : Math.floor(most + 1e-9);
-}
+// a pixel is 10 / pps cm, and lineHeight is for one of 2cm
+const MAX_PPS = Math.floor(5 * PIXEL.lineHeight / MIN_TEXT_CM);
 function fitted() {
-  const { resW, resH, pps, bitmap } = state, most = maxPps();
+  const { resW, resH, pps, bitmap } = state, most = MAX_PPS;
   if (!bitmap || pps <= most * (1 + 1e-9)) return { w: resW, h: resH, pps, capped: false };
   const studsW = resW / pps, studsH = resH / pps;
   if ($("smooth").checked)
@@ -1266,7 +1214,7 @@ function opts() {
     graffitiDepth: clamp(+$("gDepth").value || 1, 1, 200),
     graffitiAngle: clamp(+$("gAngle").value || 0, 0, 180),
     graffitiLayer: Math.round(clamp(+$("gLayer").value || 0, 0, 255)),
-    visibleAnchors: $("showAnchors").checked,
+    showBricks: $("showBricks").checked,
     name: state.name,
   }, pps < 1 ? BIG_PIXEL : PIXEL);
 }
@@ -1401,7 +1349,7 @@ function doRun() {
       if (spent > 40) state.perPixel = spent / (w * h);   // only a real run tells us much
       const n = state.result.outside;
       setMessage(n
-        ? n + " of " + state.result.anchors.length + " text bricks could not fit inside the picture and " +
+        ? n + " of " + state.result.chunks.length + " text bricks could not fit inside the picture and " +
           "stick out past its edge. The image still shows correctly; only the invisible bricks are outside. " +
           "Lower pixels per stud, or make the picture bigger, to give them room."
         : "", "warn");
@@ -1440,11 +1388,11 @@ function stats() {
 }
 function fmt(v) { return (Math.round(v * 100) / 100).toString(); }
 
-function setMessage(text, kind) { note("msg", text, kind); }
-function note(id, text, kind) {
-  const box = $(id);
-  if (!text) { box.innerHTML = ""; return; }
-  box.innerHTML = '<div class="note ' + (kind || "") + '"></div>';
+function setMessage(text, kind) {
+  const box = $("msg");
+  box.innerHTML = "";
+  if (!text) return;
+  box.innerHTML = '<div class="note ' + kind + '"></div>';
   box.firstChild.textContent = text;
 }
 
@@ -1565,8 +1513,9 @@ $("lockAspect").addEventListener("change", () => { if (state.bitmap) { showStuds
    Upscaling is pointless here, since drawing the same pixels larger is free,
    so neither field goes past the source resolution. Width and height are
    untouched by both: they hold the pixel count fixed, which is why they never
-   move the factor. */
-/* The factor asked for is kept as asked for. Reading it back off the pixel
+   move the factor.
+
+   The factor asked for is kept as asked for. Reading it back off the pixel
    count would rewrite it to whatever the rounding produced, so on a 117 wide
    image a typed 2 resamples to 59 and comes back as 1.983, and an integer
    factor becomes untypable. The hint carries the effective one when the
@@ -1712,7 +1661,7 @@ function wheelable(id, after, grain, fine) {
 wheelable("alpha", showAlpha, 16);
 wheelable("pps", applyPps, 1, 0.01);
 wheelable("down", applyFactor, 1, 0.01);
-["smooth", "hex4", "limit", "sticker", "showAnchors", "gDepth", "gAngle", "gLayer", "baseZ"].forEach(id => {
+["smooth", "hex4", "limit", "sticker", "showBricks", "gDepth", "gAngle", "gLayer", "baseZ"].forEach(id => {
   $(id).addEventListener("input", run);
   $(id).addEventListener("change", run);
 });
