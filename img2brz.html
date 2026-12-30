@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "1.16.1";</script>
+<script>var IMG2BRZ_VERSION = "1.16.2";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -270,17 +270,17 @@ kbd{font-family:var(--font); background:var(--el); color:#fff; border-radius:4px
         <input type="number" id="hStuds" min="0.2" step="0.2" value="20">
       </div>
       <div class="row">
-        <label for="down">Downsample factor <span class="hint" id="downOut"></span></label>
-        <span style="display:flex; gap:6px">
-          <input type="number" id="down" min="1" step="1" value="1" style="width:92px">
-          <button class="ghost" id="downReset" title="Back to the image's own resolution">Reset</button>
-        </span>
-      </div>
-      <div class="row">
         <label for="pps">Pixels per stud</label>
         <span style="display:flex; gap:6px; align-items:center">
           <span class="warnicon" id="ppsWarn" role="img" hidden>!</span>
           <input type="number" id="pps" min="1" step="1" value="5" style="width:92px">
+        </span>
+      </div>
+      <div class="row">
+        <label for="down">Downsample factor <span class="hint" id="downOut"></span></label>
+        <span style="display:flex; gap:6px">
+          <input type="number" id="down" min="1" step="1" value="1" style="width:92px">
+          <button class="ghost" id="downReset" title="Back to the image's own resolution">Reset</button>
         </span>
       </div>
       <div class="row">
