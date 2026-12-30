@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "1.16.0";</script>
+<script>var IMG2BRZ_VERSION = "1.16.1";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1693,9 +1693,9 @@ function showLamLabel() {
   const l = lambdaOf(+$("lam").value);
   $("lamOut").textContent = +$("lam").value >= 100 ? "best" : l < 1 ? l.toFixed(2) : Math.round(l);
 }
-/* Plastic and unlit ignore the intensity, and the graffiti settings only mean
-   anything to the graffiti material. */
-const FLAT_MATERIALS = [0, 2];   // unlit, plastic
+/* Unlit, graffiti and plastic ignore the intensity, and the graffiti settings
+   only mean anything to the graffiti material. */
+const FLAT_MATERIALS = [0, 1, 2];   // unlit, graffiti, plastic
 const GRAFFITI = 1;
 function showMaterial() {
   const m = +$("material").value;
