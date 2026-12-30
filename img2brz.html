@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "1.23.1";</script>
+<script>var IMG2BRZ_VERSION = "1.28.2";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -49,7 +49,8 @@ h1 span{color:var(--main-hover)}
 main{display:grid; grid-template-columns:400px minmax(0,1fr); gap:16px; padding:16px; align-items:start}
 /* options on the left, as the game opens its menus on the left of the screen */
 #settings{grid-column:1; grid-row:1}
-#left{grid-column:2; grid-row:1; display:flex; flex-direction:column; gap:16px; min-width:0}
+/* the image stays in view while the options scroll past it */
+#left{grid-column:2; grid-row:1; display:flex; flex-direction:column; gap:16px; min-width:0; position:sticky; top:16px}
 
 @media (max-width:940px){
   main{grid-template-columns:minmax(0,1fr)}
@@ -153,21 +154,17 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none; width:18px; hei
 input[type=range]::-moz-range-thumb{width:18px; height:24px; border-radius:6px; background:var(--el-hover); border:0}
 input[type=range]:hover::-webkit-slider-thumb{background:#7d8fae}
 input[type=range]:disabled{opacity:.5; cursor:default}
-.seg{display:inline-flex; gap:2px; background:var(--el-pressed); border-radius:var(--r-sm); padding:2px}
-.seg button{height:28px; border-radius:6px; background:transparent}
-.seg button[aria-pressed=true]{background:var(--info); color:#fff}
 dl.stats{display:grid; grid-template-columns:auto 1fr; gap:4px 14px; margin:0}
 dl.stats dt{color:var(--boring-fg)}
 dl.stats dd{margin:0; text-align:right; font-variant-numeric:tabular-nums; color:#fff}
+.err-warn{color:var(--warn)}
+.err-bad{color:#ff5252}
 dl.stats > dt:nth-of-type(even), dl.stats > dt:nth-of-type(even) + dd{background:transparent}
 .note{border-left:4px solid var(--info); background:var(--bg-secondary-alt); border-radius:0 var(--r-sm) var(--r-sm) 0; padding:8px 12px; margin-top:10px; font-size:14px}
 .note.warn{border-color:var(--warn)}
 .note.bad{border-color:var(--error)}
 details{margin:0}
 hr.split{border:0; border-top:2px solid var(--el-header); margin:12px 0 8px}
-.legend{display:flex; gap:12px; flex-wrap:wrap; color:var(--boring-fg); font-size:13px; margin-top:8px}
-.legend[hidden]{display:none}
-.swatch{display:inline-block; width:10px; height:10px; vertical-align:-1px; margin-right:4px; border-radius:3px}
 .notes p{margin:0 0 10px; max-width:78ch; color:var(--text); font-weight:400; font-size:15px; line-height:1.45}
 .notes p:last-child{margin-bottom:0}
 abbr{text-decoration:underline dotted; text-underline-offset:3px; cursor:help}
@@ -192,10 +189,6 @@ kbd{font-family:var(--font); background:var(--el); color:#fff; border-radius:4px
       </div>
       <div id="stage">
         <div class="bar" style="margin:0 0 10px">
-          <span class="seg" role="group" aria-label="Preview mode">
-            <button id="mPix" aria-pressed="true">Pixels</button>
-            <button id="mChunk" aria-pressed="false">Chunks</button>
-          </span>
           <button class="ghost" id="zoomOut" aria-label="Zoom out">-</button>
           <span id="zoomLabel" style="min-width:4ch;text-align:center">1x</span>
           <button class="ghost" id="zoomIn" aria-label="Zoom in">+</button>
@@ -207,10 +200,6 @@ kbd{font-family:var(--font); background:var(--el); color:#fff; border-radius:4px
           <div id="busy" hidden><span class="ring"></span>Working</div>
         </div>
         <div class="bar"><span id="fileName" style="color:var(--muted)"></span></div>
-        <div class="legend" id="legend" hidden>
-          <span><i class="swatch" style="background:#0f7d74"></i>chunk boundary</span>
-          <span><i class="swatch" style="background:#a8560f"></i>anchor brick</span>
-        </div>
       </div>
     </div>
   </section>
@@ -220,7 +209,7 @@ kbd{font-family:var(--font); background:var(--el); color:#fff; border-radius:4px
     <summary><h2>How it works</h2></summary>
     <p>Width and height set how big the picture is drawn, not how many pixels it has: they change the text size and leave the resolution alone. "Pixels per stud"/"Downsample factor" let you downsample the image, and "Reset" puts it back at full resolution.</p>
 
-    <p>Pixels get turned into text components on bricks, packed on the left side of the prefab. They are placed approximately where the pixels themselves lie in-world. When the selected size is not a multiple of micro in size, the image slightly extends outside the prefab on the bottom and right sides. An invisible red brick is added as padding on the right, to make the prefab's size match the image's.</p>
+    <p>Pixels get turned into text components on bricks, packed on the left side of the prefab. They are placed approximately where the pixels themselves lie in-world. When the selected size is not a multiple of micro in size, the image slightly extends outside the prefab on the bottom and right sides. An invisible red brick is added as padding in the bottom right corner, to make the prefab's size match the image's.</p>
 
     <p>Lowering the quality merges adjacent pixels' colors, using fewer color tags and allowing you to save on bricks. The <abbr title="Pruned Exact Linear Time">PELT</abbr> algorithm is used to pick the best-looking way to do this, depending on the quality.</p>
     </details>
@@ -277,6 +266,10 @@ to save one color tag. Higher merges more.">Quality</abbr> <span class="hint" id
     <div class="panel">
       <h2>Component</h2>
       <div class="row">
+        <label for="sticker">Sticker mode <span class="hint">image is flat against the wall</span></label>
+        <input type="checkbox" id="sticker">
+      </div>
+      <div class="row">
         <label for="material">Material</label>
         <select id="material">
           <option value="2" selected>Plastic</option>
@@ -320,7 +313,7 @@ to save one color tag. Higher merges more.">Quality</abbr> <span class="hint" id
         <dt>Bytes</dt><dd id="sChars">-</dd>
         <dt><abbr title="How many times the color changes. Each one costs
 16 bytes, or 13 with short color tags.">Color tags</abbr></dt><dd id="sTags">-</dd>
-        <dt><abbr title="Euclidean distance in OKLab, times 100">Color error</abbr> (<abbr title="RMS (root mean square)">avg</abbr> / max)</dt><dd id="sErr">-</dd>
+        <dt><abbr title="Euclidean distance in OKLab, times 100">Color error</abbr> (<abbr title="RMS (root mean square)">avg</abbr> / max)</dt><dd id="sErr"><span id="sAvg">-</span><span id="sMax"></span></dd>
       </dl>
       <div id="msg"></div>
       <div style="margin-top:12px"><button class="primary" id="save" disabled>Save .brz</button></div>
@@ -675,7 +668,7 @@ function encode(cells, palette, rowEnd, w, h, limit, short, glyph) {
         ". Raise the downsample factor to resample it smaller."
       );
     }
-    ch = { startRow: row, startCol: col, endRow: row, endCol: col, text: "", len: 0, color: -1 };
+    ch = { startRow: row, text: "", len: 0, color: -1 };
     if (col > 0) { ch.text = EM.repeat(col); ch.len = col * GLYPH_BYTES; }
     chunks.push(ch);
     return ch;
@@ -704,7 +697,6 @@ function encode(cells, palette, rowEnd, w, h, limit, short, glyph) {
       if (c >= 0 && c !== ch.color) { ch.color = c; tags++; }
       x++;
     }
-    ch.endRow = y; ch.endCol = end;
     freshRow = false;
   }
 
@@ -805,8 +797,11 @@ function planAnchors(chunks, opts) {
      picture spilling past the bottom and right edges by under 2cm rather than
      leaving a strip of the box empty. Everything the layout needs, the anchor
      cells and the marker alike, then lands on one grid. */
-  const boxW = 2 * Math.max(1, Math.floor(w * px / 2));
-  const boxH = 2 * Math.max(1, Math.floor(h * px / 2));
+  /* The hair of slack is for sizes meant to be whole that come out just under,
+     like 29.999..., which would otherwise lose an entire cube. */
+  const cubes = len => Math.max(1, Math.floor((len + 0.01) / 2));
+  const boxW = 2 * cubes(w * px);
+  const boxH = 2 * cubes(h * px);
   const u0 = -boxW, v0 = boxH;
 
   // cell centers sit a centimeter inside each edge of the box
@@ -854,7 +849,6 @@ function planAnchors(chunks, opts) {
         Z: round4(baseZ || 0),        // a flat nudge out of the face, unscaled
       },
       chunk: c,
-      cell: [(2 * col + MICRO_HALF) / px, (2 * r + MICRO_HALF) / px],   // in image pixels
     });
   }
 
@@ -875,33 +869,28 @@ function planAnchors(chunks, opts) {
     });
   }
 
-  /* Markers filling in what the anchors leave, so the bricks' bounding box
-     covers the whole picture rather than just their column. Right is +X and
-     down is -Z, so the bottom right corner is the largest x and smallest z.
-     The first starts there as one micro and grows upward as far as it can,
-     and if nothing but the top edge stopped it, it then grows leftward too.
-     Growth is in 2cm steps to keep the center and half extents whole. Each is
-     skipped when the picture has no room for it or something already sits
-     where it would go. */
+  /* The red brick pads the bricks' bounding box out to the picture: it holds the
+     bottom right corner, and the first anchor always holds the top left. It
+     fills up to a quarter of the picture and no more, because a brick in one
+     quarter ends up in a different corner for every way the prefab can be
+     turned or flipped, which shows how it's being placed at any size.
+
+     It starts as one micro in the corner, then grows up and then left until it
+     has its quarter or an anchor is in the way. Growth is in 2cm steps to keep
+     the center and half extents whole. It's skipped when there's an anchor in
+     the corner already. */
   const markers = [];
   let corner = null;
   if (roomy && free(taken, box.xMax, box.zMin)) {
     let x0 = box.xMax - MICRO_HALF, x1 = box.xMax + MICRO_HALF;
     let z0 = box.zMin - MICRO_HALF, z1 = box.zMin + MICRO_HALF;
-    const zTop = box.zMax + MICRO_HALF, xLeft = box.xMin - MICRO_HALF;
+    const zTop = z0 + boxH / 2, xLeft = x1 - boxW / 2;
     const clear = (ax0, ax1, az0, az1) => !out.some(a =>
       a.position[0] >= ax0 && a.position[0] <= ax1 &&
       a.position[2] >= az0 && a.position[2] <= az1);
 
-    let toppedOut = false;
-    for (;;) {
-      if (z1 + 2 > zTop) { toppedOut = true; break; }
-      if (!clear(x0, x1, z1, z1 + 2)) break;      // a brick is in the way
-      z1 += 2;
-    }
-    if (toppedOut) {
-      while (x0 - 2 >= xLeft && clear(x0 - 2, x0, z0, z1)) x0 -= 2;
-    }
+    while (z1 + 2 <= zTop && clear(x0, x1, z1, z1 + 2)) z1 += 2;
+    while (x0 - 2 >= xLeft && clear(x0 - 2, x0, z0, z1)) x0 -= 2;
 
     taken.add(box.xMax + "," + box.zMin);
     corner = {
@@ -1033,6 +1022,9 @@ function buildSave(anchors, opts) {
     color: marker.green ? GREEN : [255, 0, 0],
   });
 
+  // bricks sharing an assembly id are what the game calls grouped
+  for (const b of bricks) b.assembly_id = 1;
+
   const save = {
     description: "made with img2brz v" + VERSION,
     brick_assets: BRICK_ASSETS,
@@ -1144,7 +1136,7 @@ if (typeof module !== "undefined") {
 const $ = id => document.getElementById(id);
 const state = {
   bitmap: null, name: "image", data: null, w: 0, h: 0,
-  result: null, zoom: 1, mode: "pixels", showOriginal: false,
+  result: null, zoom: 1, showOriginal: false,
   factor: 1,       // the downsample asked for, which rounding may not grant exactly
   perPixel: 3e-3,  // ms per pixel, replaced by the first real measurement
   runToken: 0,
@@ -1222,7 +1214,8 @@ function opts() {
     lambda: lambdaOf(+$("lam").value),
     limit: Math.max(100, +$("limit").value || 32768),
     baseX: +$("baseX").value || 0,
-    baseZ: +$("baseZ").value || 0,
+    // a sticker is drawn on the plane of the bricks' back instead of their front
+    baseZ: (+$("baseZ").value || 0) - ($("sticker").checked ? 2 * MICRO_HALF : 0),
     baseY: +$("baseY").value || 0,
     lineHeight: +$("lineHeight").value || LINE_HEIGHT,
     widthScale: +$("widthScale").value || 0.248,
@@ -1302,7 +1295,8 @@ $("clear").addEventListener("click", () => {
   $("drop").style.display = "flex";
   $("save").disabled = true;
   setMessage("", "");
-  ["sRes", "sStuds", "sBricks", "sChars", "sTags", "sErr"].forEach(id => $(id).textContent = "-");
+  ["sRes", "sStuds", "sBricks", "sChars", "sTags"].forEach(id => $(id).textContent = "-");
+  clearError();
 });
 
 /* ---- pipeline */
@@ -1382,17 +1376,27 @@ function doRun() {
   }
 }
 
+/* Average color error, in OKLab times 100. Around 2 is the smallest difference
+   people notice, but an average hides pixels well past it, so warn earlier. */
+const ERR_WARN = 1, ERR_BAD = 3;
+function clearError() {
+  $("sAvg").textContent = "-";
+  $("sAvg").className = $("sMax").textContent = "";
+}
+
 function stats() {
   const r = state.result, o = opts();
   $("sRes").textContent = state.w + " x " + state.h + " px";
   $("sStuds").textContent = fmt(state.w / o.pixelsPerStud) + " x " + fmt(state.h / o.pixelsPerStud) + " studs";
-  if (!r) { ["sBricks", "sChars", "sTags", "sErr"].forEach(id => $(id).textContent = "-");
+  if (!r) { ["sBricks", "sChars", "sTags"].forEach(id => $(id).textContent = "-"); clearError();
     $("save").disabled = true; return; }
   const total = r.chunks.reduce((a, c) => a + c.len, 0);
   $("sBricks").textContent = r.chunks.length.toLocaleString();
   $("sChars").textContent = total.toLocaleString();
   $("sTags").textContent = r.tags.toLocaleString();
-  $("sErr").textContent = r.rmse.toFixed(2) + " / " + r.maxErr.toFixed(2);
+  $("sAvg").textContent = r.rmse.toFixed(2);
+  $("sAvg").className = r.rmse >= ERR_BAD ? "err-bad" : r.rmse >= ERR_WARN ? "err-warn" : "";
+  $("sMax").textContent = " / " + r.maxErr.toFixed(2);
   $("save").disabled = false;
 }
 function fmt(v) { return (Math.round(v * 100) / 100).toString(); }
@@ -1414,8 +1418,7 @@ function paint() {
   const ctx = cv.getContext("2d");
   ctx.imageSmoothingEnabled = false;
 
-  /* Held down, the source goes up at the same size for comparison. No
-     overlays over it: it is the thing being compared against. */
+  /* Held down, the source goes up at the same size for comparison. */
   if (state.showOriginal && state.bitmap) {
     ctx.imageSmoothingEnabled = true;
     ctx.clearRect(0, 0, cv.width, cv.height);
@@ -1441,23 +1444,6 @@ function paint() {
   sctx.putImageData(img, 0, 0);
   ctx.clearRect(0, 0, cv.width, cv.height);
   ctx.drawImage(src, 0, 0, cv.width, cv.height);
-
-  const showChunks = state.mode === "chunks" && state.result;
-  $("legend").hidden = !showChunks;
-  if (!showChunks) return;
-
-  ctx.globalAlpha = 0.5;
-  for (const a of state.result.anchors) {
-    const c = a.chunk;
-    ctx.fillStyle = "#0f7d74";
-    ctx.fillRect(0, c.startRow * z, cv.width, Math.max(1, z * 0.12));
-    ctx.fillRect(c.startCol * z, c.startRow * z, Math.max(2, z), Math.max(2, z));
-  }
-  ctx.globalAlpha = 1;
-  ctx.fillStyle = "#a8560f";
-  for (const a of state.result.anchors) {
-    ctx.fillRect(a.cell[0] * z - 1, a.cell[1] * z - 1, Math.max(2, z), Math.max(2, z));
-  }
 }
 
 /* A hold, not a toggle: it shows the source only while it is held. */
@@ -1498,14 +1484,6 @@ function paint() {
   window.addEventListener("blur", () => state.showOriginal && hold(false));
 }
 
-$("mPix").addEventListener("click", () => setMode("pixels"));
-$("mChunk").addEventListener("click", () => setMode("chunks"));
-function setMode(m) {
-  state.mode = m;
-  $("mPix").setAttribute("aria-pressed", m === "pixels");
-  $("mChunk").setAttribute("aria-pressed", m === "chunks");
-  paint();
-}
 $("zoomIn").addEventListener("click", () => { state.zoom = Math.min(16, state.zoom * 2); $("zoomLabel").textContent = state.zoom + "x"; paint(); });
 $("zoomOut").addEventListener("click", () => { state.zoom = Math.max(0.25, state.zoom / 2); $("zoomLabel").textContent = state.zoom + "x"; paint(); });
 
@@ -1684,7 +1662,7 @@ wheelable("alpha", showAlpha, 16);
 wheelable("pps", applyPps, 1, 0.01);
 wheelable("down", applyFactor, 1, 0.01);
 ["smooth", "hex4", "limit", "baseX", "baseY", "lineHeight", "widthScale", "lineOffset", "kerning",
- "font", "showAnchors", "gDepth", "gAngle", "gLayer", "baseZ"].forEach(id => {
+ "font", "sticker", "showAnchors", "gDepth", "gAngle", "gLayer", "baseZ"].forEach(id => {
   $(id).addEventListener("input", run);
   $(id).addEventListener("change", run);
 });
