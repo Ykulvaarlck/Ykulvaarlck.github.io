@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "1.22.0";</script>
+<script>var IMG2BRZ_VERSION = "1.23.0";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -764,16 +764,18 @@ const GAME_VERSION = "CL15526";
    touching, and together they fill it exactly. Each is turned so its text
    reads upright on the same plane a plain micro's does, so an anchor's offset
    doesn't depend on which of these carries it. The last two only get there
-   with their text turned by 180 degrees, so they come last. */
+   with their text turned by 180 degrees, so they come last. The two marked
+   front are the ones whose faces make up the front of a full cube. */
 const MICRO = { asset: 0, direction: 4, rotation: 3, face: 1, turn: 0 };
 const WEDGES = [
   { asset: 1, direction: 4, rotation: 1, face: 0, turn: 0 },
   { asset: 1, direction: 2, rotation: 0, face: 4, turn: 0 },
-  { asset: 1, direction: 3, rotation: 2, face: 5, turn: 0 },
-  { asset: 2, direction: 4, rotation: 3, face: 1, turn: 0 },
+  { asset: 1, direction: 3, rotation: 2, face: 5, turn: 0, front: true },
+  { asset: 2, direction: 4, rotation: 3, face: 1, turn: 0, front: true },
   { asset: 1, direction: 5, rotation: 3, face: 1, turn: 180 },
   { asset: 2, direction: 2, rotation: 2, face: 4, turn: 180 },
 ];
+const GREEN = [0, 255, 0];
 const BRICK_ASSETS = [
   "PB_DefaultMicroBrick",
   "PB_DefaultMicroWedgeHalfInnerCornerInverted",
@@ -866,9 +868,22 @@ function planAnchors(chunks, opts) {
     });
   }
 
-  for (const ids of inCube.values()) ids.forEach((id, k) => {
-    out[id].brick = ids.length > 1 ? WEDGES[k] : MICRO;
-  });
+  /* Green shows which way the prefab faces while it's being placed: the left
+     column, or for a picture one cube wide, where that would be everything,
+     the front of each cube. That takes a full cube, so whichever wedges have no
+     text to carry are added without any. */
+  const thin = boxW === 2;
+  const fillers = [];
+  for (const ids of inCube.values()) {
+    ids.forEach((id, k) => {
+      const a = out[id];
+      a.brick = thin || ids.length > 1 ? WEDGES[k] : MICRO;
+      a.green = thin ? !!a.brick.front : a.position[0] === MICRO_HALF;
+    });
+    if (thin) for (let k = ids.length; k < WEDGES.length; k++) fillers.push({
+      position: out[ids[0]].position.slice(), brick: WEDGES[k], green: !!WEDGES[k].front,
+    });
+  }
 
   /* Markers filling in what the anchors leave, so the bricks' bounding box
      covers the whole picture rather than just their column. Right is +X and
@@ -917,6 +932,7 @@ function planAnchors(chunks, opts) {
       markers.push({
         position: [box.xMin, planeY, box.zMin],
         size: [MICRO_HALF, MICRO_HALF, MICRO_HALF],
+        green: true,
       });
     }
   }
@@ -930,9 +946,10 @@ function planAnchors(chunks, opts) {
   if (dx || dz) {
     for (const a of out) { a.position[0] += dx; a.position[2] += dz; }
     for (const m of markers) { m.position[0] += dx; m.position[2] += dz; }
+    for (const f of fillers) { f.position[0] += dx; f.position[2] += dz; }
   }
 
-  return { anchors: out, outside, markers, cols, rows };
+  return { anchors: out, outside, markers, fillers, cols, rows };
 }
 
 /* Micros are 2cm cubes, so two of them clash whenever their centers are
@@ -954,13 +971,13 @@ function round4(v) { return Math.round(v * 1e6) / 1e6; }   // trims float noise,
 function buildSave(anchors, opts) {
   const {
     scale, font, lineHeight, widthScale, lineOffset, kerning, material, materialSlider,
-    visibleAnchors, name, markers,
+    visibleAnchors, name, markers, fillers,
     graffitiDepth, graffitiAngle, graffitiLayer,
   } = opts;
 
   const textSize = scale * lineHeight;   // lineHeight is quoted at 1x
 
-  const bricks = anchors.map(a => ({
+  const bricks = [...anchors, ...(fillers || [])].map(a => ({
     asset_name_index: a.brick.asset,
     size: [MICRO_HALF, MICRO_HALF, MICRO_HALF],
     position: a.position,
@@ -972,8 +989,8 @@ function buildSave(anchors, opts) {
     visibility: !!visibleAnchors,
     material_index: 0,
     material_intensity: 1,
-    color: [255, 255, 255],
-    components: [{
+    color: a.green ? GREEN : [255, 255, 255],
+    components: !a.chunk ? [] : [{
       type: "Component_TextDisplay",
       data: {
         Text: a.chunk.text,
@@ -1023,7 +1040,7 @@ function buildSave(anchors, opts) {
     visibility: !!visibleAnchors,
     material_index: 0,
     material_intensity: 1,
-    color: [255, 0, 0],   // red, so it is findable when the anchors are shown
+    color: marker.green ? GREEN : [255, 0, 0],
   });
 
   const save = {
@@ -1116,14 +1133,14 @@ function convert(data, w, h, o, memo) {
     ({ chunks, tags } = encode(read.cells, read.palette, read.rowEnd, w, h, o.limit, o.short, o.glyph));
     if (memo) Object.assign(memo, { key, data, shown, tags, chunks, rmse, maxErr, runs });
   }
-  const { anchors, outside, markers, cols, rows } = planAnchors(chunks, {
+  const { anchors, outside, markers, fillers, cols, rows } = planAnchors(chunks, {
     w, h, px,
     baseX: o.baseX,
     baseZ: o.baseZ,
     baseY: o.baseY * scale,   // the calibration nudge scales with the text
     planeY: 0,
   });
-  const built = buildSave(anchors, Object.assign({ scale, markers }, o));
+  const built = buildSave(anchors, Object.assign({ scale, markers, fillers }, o));
   return { chunks, anchors, outside, markers, cols, rows, shown, tags, rmse, maxErr, runs,
            px, scale, save: built.save, write: built.write };
 }
