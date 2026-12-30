@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "1.16.3";</script>
+<script>var IMG2BRZ_VERSION = "1.16.4";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -730,27 +730,42 @@ function mergePelt(data, w, h, o, painter) {
   const { alphaThreshold, short, lambda } = o;
   const total = w * h;
 
-  // gather the opaque pixels and their prefix sums in one pass
+  // gather the opaque pixels, one weighted point per stretch of equal colors.
+  // splitting such a stretch never pays, and as separate points every pixel of
+  // it would survive pruning, which made flat areas quadratic
   let n = 0;
-  for (let i = 0; i < total; i++) if (data[i * 4 + 3] >= alphaThreshold) n++;
+  for (let i = 0, last = -1; i < total; i++) {
+    if (data[i * 4 + 3] < alphaThreshold) continue;
+    const c = (data[i * 4] << 16) | (data[i * 4 + 1] << 8) | data[i * 4 + 2];
+    if (c !== last) { n++; last = c; }
+  }
   if (!n) return 0;
-  const at = new Int32Array(n);
+  const at = new Int32Array(n), pN = new Float64Array(n + 1);
   const pL = new Float64Array(n + 1), pA = new Float64Array(n + 1);
   const pB = new Float64Array(n + 1), pQ = new Float64Array(n + 1);
   const lab = [0, 0, 0];
-  let k = 0;
+  let k = 0, first = -1, count = 0, color = -1;
+  const close = () => {
+    if (!count) return;
+    oklab(color >> 16, (color >> 8) & 255, color & 255, lab);
+    at[k] = first;
+    pN[k + 1] = pN[k] + count;
+    pL[k + 1] = pL[k] + count * lab[0];
+    pA[k + 1] = pA[k] + count * lab[1];
+    pB[k + 1] = pB[k] + count * lab[2];
+    pQ[k + 1] = pQ[k] + count * (lab[0] * lab[0] + lab[1] * lab[1] + lab[2] * lab[2]);
+    k++;
+  };
   for (let i = 0; i < total; i++) {
     if (data[i * 4 + 3] < alphaThreshold) continue;
-    oklab(data[i * 4], data[i * 4 + 1], data[i * 4 + 2], lab);
-    at[k] = i;
-    pL[k + 1] = pL[k] + lab[0];
-    pA[k + 1] = pA[k] + lab[1];
-    pB[k + 1] = pB[k] + lab[2];
-    pQ[k + 1] = pQ[k] + lab[0] * lab[0] + lab[1] * lab[1] + lab[2] * lab[2];
-    k++;
+    const c = (data[i * 4] << 16) | (data[i * 4 + 1] << 8) | data[i * 4 + 2];
+    if (c === color) { count++; continue; }
+    close();
+    first = i; count = 1; color = c;
   }
+  close();
   const cost = (s, t) => {
-    const m = t - s;
+    const m = pN[t] - pN[s];
     const dl = pL[t] - pL[s], da = pA[t] - pA[s], db = pB[t] - pB[s];
     const v = (pQ[t] - pQ[s]) - (dl * dl + da * da + db * db) / m;
     return v > 0 ? v : 0;      // clamp the float dust on a constant run
@@ -796,7 +811,7 @@ function mergePelt(data, w, h, o, painter) {
   // what oklabToRgb picks
   const out = [0, 0, 0];
   for (let c = 0; c + 1 < cuts.length; c++) {
-    const s = cuts[c], t = cuts[c + 1], m = t - s;
+    const s = cuts[c], t = cuts[c + 1], m = pN[t] - pN[s];
     oklabToRgb((pL[t] - pL[s]) / m, (pA[t] - pA[s]) / m, (pB[t] - pB[s]) / m, short, out, null);
     painter.paint(at[s], t < n ? at[t] : total, out[0], out[1], out[2]);
   }
