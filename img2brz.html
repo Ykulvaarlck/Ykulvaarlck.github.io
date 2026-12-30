@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "1.20.0";</script>
+<script>var IMG2BRZ_VERSION = "1.21.0";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -395,7 +395,8 @@ to save one color tag. Higher merges more.">Quality</abbr> <span class="hint" id
 <script>
 // ===== CORE START (no DOM in here; also loaded by the node test) =====
 const EM = "\u2003";      // em space, one transparent pixel
-const BLOCK = "\u2501";   // heavy horizontal bar, one opaque pixel
+const BAR = "\u2501";     // heavy horizontal bar, one opaque pixel
+const BLOCK = "\u2588";   // full block, the same for very large pixels
 const BR = "\r";          // the game turns \n into \r\n, so \r alone costs one char
 const MICRO_HALF = 1;     // a 0.2x0.2x0.2 micro is 2cm across, so 1cm each way
 const STUD_CM = 10;
@@ -669,7 +670,7 @@ function mergePelt(data, w, h, o, painter) {
 const GLYPH_BYTES = 3;        // U+2003 and U+2588 alike
 const BR_BYTES = 1;           // \r
 
-function encode(cells, palette, rowEnd, w, h, limit, short) {
+function encode(cells, palette, rowEnd, w, h, limit, short, glyph) {
   const tagLen = short ? 13 : 16;             // <color="rgb"> or <color="rrggbb">
   const worst = tagLen + GLYPH_BYTES;
   const chunks = [];
@@ -705,8 +706,8 @@ function encode(cells, palette, rowEnd, w, h, limit, short) {
       const c = cells[base + x];
       let piece, cost;
       if (c < 0) { piece = EM; cost = GLYPH_BYTES; }
-      else if (c === ch.color) { piece = BLOCK; cost = GLYPH_BYTES; }
-      else { piece = '<color="' + palette[c] + '">' + BLOCK; cost = tagLen + GLYPH_BYTES; }
+      else if (c === ch.color) { piece = glyph; cost = GLYPH_BYTES; }
+      else { piece = '<color="' + palette[c] + '">' + glyph; cost = tagLen + GLYPH_BYTES; }
       if (ch.len + cost > limit) { open(y, x); freshRow = true; continue; }
       ch.text += piece;
       ch.len += cost;
@@ -738,7 +739,12 @@ const VERSION = typeof IMG2BRZ_VERSION === "string" ? IMG2BRZ_VERSION : "dev";
      LineHeight   2cm * 743 / 124           per 2cm pixel
      WidthScale   124 / 500
      LineOffset   32 * 0.124 - 40
-     base Y       2cm * (735 - 402) / 124   per 2cm pixel */
+     base Y       2cm * (735 - 402) / 124   per 2cm pixel
+
+   The price is large text and a large offset, and the game caps both, so
+   pixels over a stud across use the full block instead. That one is 500 wide
+   and spans -285 to 965, and its rows already sit exactly one glyph apart. */
+const BIG_PIXEL = { glyph: BLOCK, lineHeight: 1.1888, widthScale: 2.5, lineOffset: 0, baseY: -0.368 };
 const RIGHT_X = -1;
 
 /* The client that wrote the reference clipboards. Cosmetic, but brs-js's
@@ -1060,7 +1066,7 @@ function stamp(d) {
    silently hands back the previous result. The caller uses it too, to know
    whether a run will redo that stage or coast on the memo. */
 function pixelKey(w, h, o) {
-  return [w, h, o.alphaThreshold, o.short, o.limit, o.lambda].join("/");
+  return [w, h, o.alphaThreshold, o.short, o.limit, o.lambda, o.glyph].join("/");
 }
 
 function convert(data, w, h, o, memo) {
@@ -1076,7 +1082,7 @@ function convert(data, w, h, o, memo) {
   } else {
     const read = readCells(data, w, h, o);
     shown = read.shown; rmse = read.rmse; maxErr = read.maxErr; runs = read.runs;
-    ({ chunks, tags } = encode(read.cells, read.palette, read.rowEnd, w, h, o.limit, o.short));
+    ({ chunks, tags } = encode(read.cells, read.palette, read.rowEnd, w, h, o.limit, o.short, o.glyph));
     if (memo) Object.assign(memo, { key, data, shown, tags, chunks, rmse, maxErr, runs });
   }
   const { anchors, outside, markers, cols, rows } = planAnchors(chunks, {
@@ -1092,7 +1098,7 @@ function convert(data, w, h, o, memo) {
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { convert, encode, readCells, planAnchors, buildSave, makePrefab, pixelKey, EM, BLOCK, BR, RIGHT_X };
+  module.exports = { convert, encode, readCells, planAnchors, buildSave, makePrefab, pixelKey, EM, BAR, BLOCK, BIG_PIXEL, BR, RIGHT_X };
 }
 // ===== CORE END =====
 
@@ -1134,6 +1140,7 @@ function studsIn(id) {
    Smooth resampling takes any ratio well, so it stops right at the limit. Hard
    pixels only survive a whole factor. */
 const MIN_TEXT_CM = 0.1;
+const MIN_PPS = 0.03;     // a pixel 33 studs across, just under 200cm text
 function maxPps() {      // a pixel is 10 / pps cm, and lineHeight is for one of 2cm
   const most = 5 * (+$("lineHeight").value || LINE_HEIGHT) / MIN_TEXT_CM;
   return most < 1 ? most : Math.floor(most + 1e-9);
@@ -1154,7 +1161,7 @@ function showPps() {
   $("ppsOut").textContent = fit.capped ? "at the game's limit" : "";
 }
 function setPps(v) {
-  state.pps = Math.max(1e-4, v);
+  state.pps = Math.max(MIN_PPS, v);
   showPps();
 }
 function showStuds() {   // the fields always follow from resolution and density
@@ -1163,9 +1170,15 @@ function showStuds() {   // the fields always follow from resolution and density
 }
 
 const clamp = (v, lo, hi) => v < lo ? lo : v > hi ? hi : v;
+/* Untouched font settings follow the pixel size; edited ones are used as they
+   are, with the bar. */
+const FONT_FIELDS = ["font", "lineHeight", "widthScale", "lineOffset", "kerning", "baseX", "baseY"];
 function opts() {
-  return {
-    pixelsPerStud: fitted().pps,
+  const pps = fitted().pps;
+  const big = pps < 1 && FONT_FIELDS.every(id => $(id).value === $(id).defaultValue);
+  return Object.assign({
+    glyph: BAR,
+    pixelsPerStud: pps,
     alphaThreshold: +$("alpha").value,
     short: $("hex4").checked,
     lambda: lambdaOf(+$("lam").value),
@@ -1185,7 +1198,7 @@ function opts() {
     font: $("font").value.trim() || "IosevkaTerm",
     visibleAnchors: $("showAnchors").checked,
     name: state.name,
-  };
+  }, big ? BIG_PIXEL : null);
 }
 
 /* ---- loading */
