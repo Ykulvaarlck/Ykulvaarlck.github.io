@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "1.26.0";</script>
+<script>var IMG2BRZ_VERSION = "1.27.0";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1019,6 +1019,9 @@ function buildSave(anchors, opts) {
     material_intensity: 1,
     color: marker.green ? GREEN : [255, 0, 0],
   });
+
+  // bricks sharing an assembly id are what the game calls grouped
+  for (const b of bricks) b.assembly_id = 1;
 
   const save = {
     description: "made with img2brz v" + VERSION,
