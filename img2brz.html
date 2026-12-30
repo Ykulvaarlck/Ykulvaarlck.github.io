@@ -253,8 +253,8 @@ kbd{font-family:var(--font); background:var(--el); color:#fff; border-radius:4px
         <input type="range" id="alpha" min="0" max="255" value="128">
       </div>
       <div class="row">
-        <label for="lam">Quality <span class="hint" id="lamOut">best</span></label>
-        <input type="range" id="lam" min="0" max="100" step="1" value="100">
+        <label for="quality">Quality <span class="hint" id="qualityOut">best</span></label>
+        <input type="range" id="quality" min="0" max="100" step="1" value="100">
       </div>
     </div>
 
@@ -333,8 +333,8 @@ Higher protects flat areas more, and gives up busy ones sooner.">Flatness weight
           <input type="number" id="flat" min="0" max="4" step="0.1" value="1">
         </div>
         <div class="row">
-          <label for="penalty"><abbr title="PELT's beta parameter. Higher merges more.">Color tag penalty</abbr> <span class="hint">set by quality</span></label>
-          <input type="number" id="penalty" min="0" step="any" value="0.1">
+          <label for="beta"><abbr title="PELT's beta parameter. Higher merges more.">Color tag penalty</abbr> <span class="hint">set by quality</span></label>
+          <input type="number" id="beta" min="0" step="any" value="0.1">
         </div>
 
         <hr class="split">
@@ -590,7 +590,7 @@ function flatWeights(data, w, h, alphaThreshold) {
 }
 
 /* PELT: exact least-squares segmentation of the reading order, trading total
-   squared error against one penalty per run. Segment cost comes from prefix
+   squared error against a fixed penalty per run, beta. Segment cost comes from prefix
    sums, so any candidate split is O(1):
 
      SSE(s,t) = sum|p|^2 - |sum p|^2 / n
@@ -599,10 +599,10 @@ function flatWeights(data, w, h, alphaThreshold) {
 
    Candidates that can never beat the current best are pruned, which keeps it
    near linear on real pictures. There is no bound on how far one pixel may
-   move; the penalty only controls the total. */
+   move; beta only controls the total. */
 const PELT_MAX_CANDIDATES = 4096;
 function mergePelt(data, w, h, o, weights, painter) {
-  const { alphaThreshold, short, lambda } = o;
+  const { alphaThreshold, short } = o;
   const total = w * h;
 
   // gather the opaque pixels, one weighted point per stretch of equal colors.
@@ -646,8 +646,8 @@ function mergePelt(data, w, h, o, weights, painter) {
     return v > 0 ? v : 0;      // clamp the float dust on a constant run
   };
 
-  // lambda is quoted in the same units as the sliders, so square and rescale
-  const pen = Math.max(0, lambda) / 1e4;
+  // o.beta is for color error times 100, and what's summed here is squared
+  const beta = Math.max(0, o.beta) / 1e4;
   const F = new Float64Array(n + 1), back = new Int32Array(n + 1);
   const cands = new Int32Array(PELT_MAX_CANDIDATES + 1);
   let nc = 1; cands[0] = 0;
@@ -657,7 +657,7 @@ function mergePelt(data, w, h, o, weights, painter) {
     let best = Infinity, bestS = 0;
     for (let c = 0; c < nc; c++) {
       const s = cands[c];
-      const v = F[s] + cost(s, t) + pen;
+      const v = F[s] + cost(s, t) + beta;
       if (v < best) { best = v; bestS = s; }
     }
     F[t] = best; back[t] = bestS;
@@ -1148,7 +1148,7 @@ function stamp(d) {
    silently hands back the previous result. The caller uses it too, to know
    whether a run will redo that stage or coast on the memo. */
 function pixelKey(w, h, o) {
-  return [w, h, o.alphaThreshold, o.short, o.limit, o.lambda, o.flat, o.glyph].join("/");
+  return [w, h, o.alphaThreshold, o.short, o.limit, o.beta, o.flat, o.glyph].join("/");
 }
 
 function convert(data, w, h, o, memo) {
@@ -1256,7 +1256,7 @@ function opts() {
     pixelsPerStud: pps,
     alphaThreshold: +$("alpha").value,
     short: $("hex4").checked,
-    lambda: penalty(),
+    beta: beta(),
     flat: Math.min(4, Math.max(0, parseFloat($("flat").value) || 0)),
     limit: Math.max(100, +$("limit").value || 32768),
     // a sticker is drawn on the plane of the bricks' back instead of their front
@@ -1625,17 +1625,17 @@ $("downReset").addEventListener("click", () => {
   showFactor();        // at the limit it cannot be 1
 });
 /* The slider runs worst to best from left to right, so it is read backwards
-   from the penalty it drives. The penalty spans four decades and is
+   from the beta it drives. Beta spans four decades and is
    logarithmic; it is in squared dE per pixel per run, so at 100 a new tag is
    worth opening if it saves a hundred pixels a dE of 1. */
-const lambdaOf = q => Math.pow(10, (100 - q) / 20 - 1);
-const qualityOf = l => Math.min(100, Math.max(0, Math.round(100 - 20 * (Math.log10(l) + 1))));
-function penalty() {
-  const l = parseFloat($("penalty").value);
-  return l >= 0 ? l : lambdaOf(+$("lam").value);
+const betaOf = q => Math.pow(10, (100 - q) / 20 - 1);
+const qualityOf = b => Math.min(100, Math.max(0, Math.round(100 - 20 * (Math.log10(b) + 1))));
+function beta() {
+  const b = parseFloat($("beta").value);
+  return b >= 0 ? b : betaOf(+$("quality").value);
 }
-function showLamLabel() {
-  $("lamOut").textContent = +$("lam").value >= 100 ? "best" : $("lam").value;
+function showQualityLabel() {
+  $("qualityOut").textContent = +$("quality").value >= 100 ? "best" : $("quality").value;
 }
 /* Unlit, graffiti and plastic ignore the intensity, and the graffiti settings
    only mean anything to the graffiti material. */
@@ -1658,18 +1658,18 @@ $("material").addEventListener("change", showSlider);
 $("slider").addEventListener("input", showSlider);
 wheelable("slider", showSlider, 1);
 showMaterial();
-const showLam = () => {
-  $("penalty").value = +lambdaOf(+$("lam").value).toPrecision(3);
-  showLamLabel(); run();
+const showQuality = () => {
+  $("beta").value = +betaOf(+$("quality").value).toPrecision(3);
+  showQualityLabel(); run();
 };
-$("penalty").addEventListener("input", () => {
-  $("lam").value = qualityOf(penalty());
-  showLamLabel(); run();
+$("beta").addEventListener("input", () => {
+  $("quality").value = qualityOf(beta());
+  showQualityLabel(); run();
 });
 $("flat").addEventListener("input", run);
-$("lam").addEventListener("input", showLam);
-wheelable("lam", showLam, 1);
-showLamLabel();
+$("quality").addEventListener("input", showQuality);
+wheelable("quality", showQuality, 1);
+showQualityLabel();
 
 /* Wheel over a field nudges it by `grain`, holding shift for ten of those and
    ctrl for `fine` where a field has one, which also gives it the ctrl-arrow
