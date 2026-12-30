@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "2.1.2";</script>
+<script>var IMG2BRZ_VERSION = "2.1.3";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1018,16 +1018,22 @@ const GAME_VERSION = "CL15526";
    WidthScale.
 
    Characters are 500 wide. The hyphen spans 64 to 436 and 305 to 375, so it is
-   372 by 70. The block fills the width and spans -285 to 965. */
+   372 by 70. The block fills the width and spans -285 to 965.
+
+   Hyphens that only touch leave pinholes at some pixel corners, so they are
+   drawn slightly larger than the pixel. */
 const FONT = "IosevkaTerm";
+const OVERLAP = 0.005;          // of a pixel
+const DRAWN = 1 + OVERLAP;
 const PIXEL = {
   glyph: HYPHEN,
-  lineHeight: 2 * 743 / 70,
+  lineHeight: 2 * DRAWN * 743 / 70,
   widthScale: 70 / 372,
-  lineOffset: 32 * 0.07 - 40,
-  kerning: 32 * (0.372 - 0.5),
-  baseX: -2 * 64 / 372,
-  baseY: 2 * (735 - 375) / 70,
+  lineOffset: 32 * 0.07 / DRAWN - 40,
+  kerning: 32 * (0.372 / DRAWN - 0.5),
+  // the extra is split evenly between opposite sides
+  baseX: -2 * DRAWN * 64 / 372 - OVERLAP,
+  baseY: 2 * DRAWN * (735 - 375) / 70 + OVERLAP,
 };
 const BIG_PIXEL = {
   glyph: BLOCK,
