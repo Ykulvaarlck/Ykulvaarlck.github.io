@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "2.2.6";</script>
+<script>var IMG2BRZ_VERSION = "2.2.7";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1346,7 +1346,7 @@ function doRun() {
   if (w * h > MAX_PIXELS) {
     // so the old result can't be saved
     state.result = null; state.data = null; state.raster = null;
-    const cv = $("preview"); cv.width = 0; cv.height = 0;
+    sizePreview(0, 0);
     setMessage("This resolution is too large to convert. A downsample factor of " +
                smallestFactor() + " or more will work.", "bad");
     showStats();
@@ -1432,24 +1432,21 @@ function opts() {
 
 function paint() {
   if (!state.data) return;      // the image is too large
-  const cv = $("preview"), w = state.w, h = state.h;
-  const z = state.zoom;
-  cv.width = w * z; cv.height = h * z;
-  const ctx = cv.getContext("2d");
-  ctx.imageSmoothingEnabled = false;
+  const { w, h, zoom, bitmap } = state;
+  const ctx = $("preview").getContext("2d");
 
-  /* While the button or S is held. */
-  if (state.showOriginal && state.bitmap) {
-    ctx.imageSmoothingEnabled = true;
-    ctx.clearRect(0, 0, cv.width, cv.height);
-    ctx.drawImage(state.bitmap, 0, 0, cv.width, cv.height);
+  /* While the button or S is held. Drawn with as much detail as the image has
+     and the zoom can show. */
+  if (state.showOriginal && bitmap) {
+    const most = Math.sqrt(MAX_PIXELS / (w * h));
+    const k = Math.min(zoom, Math.max(1, bitmap.width / w), most);
+    sizePreview(Math.ceil(w * k), Math.ceil(h * k));
+    ctx.drawImage(bitmap, 0, 0, ctx.canvas.width, ctx.canvas.height);
     return;
   }
 
-  const src = document.createElement("canvas");
-  src.width = w; src.height = h;
-  const sctx = src.getContext("2d");
-  const img = sctx.createImageData(w, h);
+  sizePreview(w, h);
+  const img = ctx.createImageData(w, h);
   // the exact colors that get saved
   if (state.result) img.data.set(state.result.shown);
   else {
@@ -1461,9 +1458,21 @@ function paint() {
       img.data[j + 2] = state.data[j + 2]; img.data[j + 3] = 255;
     }
   }
-  sctx.putImageData(img, 0, 0);
-  ctx.clearRect(0, 0, cv.width, cv.height);
-  ctx.drawImage(src, 0, 0, cv.width, cv.height);
+  ctx.putImageData(img, 0, 0);
+}
+
+/* Sets the canvas resolution, which also clears it. The zoom is left to CSS, as
+   a canvas with every zoomed pixel can use up all the memory. */
+function sizePreview(width, height) {
+  const cv = $("preview");
+  cv.width = width; cv.height = height;
+  cv.style.imageRendering = state.showOriginal ? "auto" : "";
+  zoomPreview();
+}
+function zoomPreview() {
+  const cv = $("preview"), shown = cv.width > 0;
+  cv.style.width = (shown ? state.w * state.zoom : 0) + "px";
+  cv.style.height = (shown ? state.h * state.zoom : 0) + "px";
 }
 
 function showStats() {
@@ -1752,7 +1761,7 @@ function holdForOriginal(btn) {
 function zoomBy(k) {
   state.zoom = Math.min(16, Math.max(0.25, state.zoom * k));
   $("zoomLabel").textContent = state.zoom + "x";
-  paint();
+  if (state.showOriginal) paint(); else zoomPreview();
 }
 
 /* Lets the wheel change a number field or slider by `grain`: ten times that with
