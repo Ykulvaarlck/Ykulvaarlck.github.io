@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "2.2.5";</script>
+<script>var IMG2BRZ_VERSION = "2.2.6";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -786,10 +786,9 @@ function encode(cells, palette, rowEnd, w, h, limit, short, glyph) {
   const open = (row, col) => {
     if (col + worst > limit) {
       throw new Error(
-        "A single row needs more bytes than one component holds. " +
-        "With " + tagLen + "-byte color tags the widest workable image is " +
-        (limit - worst) + " pixels; this one is " + w +
-        ". Raise the downsample factor to resample it smaller."
+        "The image is too wide. A text component has to fit a whole row, which is about " +
+        (limit - worst) + " pixels at most, and this image is " + w + " wide. " +
+        "Raise the downsample factor, or the max bytes per component if you lowered it."
       );
     }
     ch = { startRow: row, text: "", len: 0, color: -1 };
@@ -1295,7 +1294,7 @@ const state = {
 /* ---------------- loading an image */
 
 function loadFile(file) {
-  if (!file || !file.type.startsWith("image/")) return;
+  if (!file) return;
   const named = (file.name || "").replace(/\.[^.]+$/, "") || "pasted";
   state.name = named;
   createImageBitmap(file).then(bm => {
@@ -1311,7 +1310,7 @@ function loadFile(file) {
     showFactor();
     state.zoom = 1;
     run();
-  }).catch(() => setMessage("That file did not decode as an image.", "bad"));
+  }).catch(() => setMessage("Your browser couldn't open that file as an image. Try a PNG or JPEG.", "bad"));
 }
 
 function pick() {
@@ -1380,9 +1379,8 @@ function doRun() {
       if (spent > 40) state.perPixel = spent / (w * h);   // short ones are too noisy, or cached
       const n = state.result.outside;
       setMessage(n
-        ? n + " of " + state.result.chunks.length + " text bricks could not fit inside the picture and " +
-          "stick out past its edge. The image still shows correctly; only the invisible bricks are outside. " +
-          "Lower pixels per stud, or make the picture bigger, to give them room."
+        ? n + " of " + state.result.chunks.length + " text bricks don't fit behind the image and stick out " +
+          "past its edge. It still looks right, but making it larger or lowering the resolution gives them room."
         : "", "warn");
     } catch (err) {
       state.result = null;
@@ -1515,7 +1513,7 @@ function setMessage(text, kind) {
 
 function save() {
   const write = writer();
-  if (!write) { setMessage("brs-js did not load. Check the network tab, then reload.", "bad"); return; }
+  if (!write) { setMessage("The library that writes .brz files didn't load. Check your connection, then reload the page.", "bad"); return; }
   const r = state.result;
   if (!r) return;
   try {
