@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "2.2.9";</script>
+<script>var IMG2BRZ_VERSION = "2.2.10";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -317,13 +317,6 @@ Higher is better, and 6 dB more means half the color error. Both
 images are blurred by 0.1% of the longer side before comparing,
 and flat areas count more.">Visual quality</abbr></dt><dd id="sVisual">-</dd>
       </dl>
-      <hr class="split">
-      <dl class="stats">
-        <dt>Bytes</dt><dd id="sChars">-</dd>
-        <dt><abbr title="How many times the color changes. Each one costs
-16 bytes, or 13 with short color tags.">Color tags</abbr></dt><dd id="sTags">-</dd>
-        <dt><abbr title="Euclidean distance in OKLab, times 100">Color error</abbr> (<abbr title="RMS (root mean square), with flat areas counting more">avg</abbr> / max)</dt><dd><span id="sAvg">-</span><span id="sMax"></span></dd>
-      </dl>
       <div id="msg"></div>
       <div style="margin-top:12px"><button class="primary" id="save" disabled>Save .brz</button></div>
     </div>
@@ -360,6 +353,14 @@ Higher protects flat areas more, and gives up busy ones sooner.">Flatness weight
           <label for="limit">Max bytes per component <span class="hint">UTF-8</span></label>
           <input type="number" id="limit" min="256" max="32768" step="256" value="32768">
         </div>
+
+        <hr class="split">
+        <dl class="stats">
+          <dt>Bytes</dt><dd id="sChars">-</dd>
+          <dt><abbr title="How many times the color changes. Each one costs
+16 bytes, or 13 with short color tags.">Color tags</abbr></dt><dd id="sTags">-</dd>
+          <dt><abbr title="Euclidean distance in OKLab, times 100">Color error</abbr> (<abbr title="RMS (root mean square), with flat areas counting more">avg</abbr> / max)</dt><dd><span id="sAvg">-</span><span id="sMax"></span></dd>
+        </dl>
       </details>
     </div>
   </section>
