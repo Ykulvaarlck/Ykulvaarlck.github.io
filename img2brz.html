@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "2.3.10";</script>
+<script>var IMG2BRZ_VERSION = "2.4.0";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1679,11 +1679,14 @@ function setMessage(text, kind) {
 async function save() {
   const write = writer();
   if (!write) { setMessage(NO_WRITER, "bad"); return; }
-  const r = state.result, name = state.name;     // may change while loading
+  const { result: r, name, w, h } = state;       // may change while loading
   if (!r) return;
   try {
-    const compress = await loadZstd().catch(e => console.warn("Saving uncompressed:", e));
-    const bytes = write(r.save, compress ? Object.assign({ compress }, r.write) : r.write);
+    const [compress, thumbnail] = await Promise.all([
+      loadZstd().catch(e => console.warn("Saving uncompressed:", e)),
+      makeThumbnail(r.shown, w, h),
+    ]);
+    const bytes = write(r.save, Object.assign({}, r.write, compress && { compress }, { thumbnail }));
     const url = URL.createObjectURL(new Blob([bytes], { type: "application/octet-stream" }));
     const a = document.createElement("a");
     a.href = url; a.download = name + ".brz";
@@ -1692,6 +1695,25 @@ async function save() {
   } catch (err) {
     setMessage("Writing the save failed: " + err.message, "bad");
   }
+}
+
+/* The picture shown in the game's prefab list, a square PNG. The game's own are
+   1024 wide, but for a photo that would be larger than the rest of the file. */
+const THUMBNAIL = 256;
+async function makeThumbnail(shown, w, h) {
+  const full = document.createElement("canvas");
+  full.width = w; full.height = h;
+  full.getContext("2d").putImageData(new ImageData(shown, w, h), 0, 0);
+
+  const small = document.createElement("canvas");
+  small.width = small.height = THUMBNAIL;
+  const ctx = small.getContext("2d");
+  const k = THUMBNAIL / Math.max(w, h), tw = Math.max(1, w * k), th = Math.max(1, h * k);
+  ctx.imageSmoothingEnabled = k < 1;       // keep enlarged pixels sharp
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(full, (THUMBNAIL - tw) / 2, (THUMBNAIL - th) / 2, tw, th);
+  const png = await new Promise(done => small.toBlob(done, "image/png"));
+  return new Uint8Array(await png.arrayBuffer());
 }
 
 /* Zstd, which the game uses in its own files, but browsers don't offer. Only
