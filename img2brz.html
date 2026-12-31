@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "2.2.0";</script>
+<script>var IMG2BRZ_VERSION = "2.3.5";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -21,20 +21,19 @@
 @font-face{font-family:"Glacial Indifference"; font-weight:700;
   src:url("https://cdn.jsdelivr.net/gh/brickadia-community/heightmap2brz@master/assets/fonts/GlacialIndifferenceBold.ttf") format("truetype")}
 :root{
-  --bg-primary:#1b2f4a; --bg-primary-alt:#182b44; --bg-secondary:#131d30;
+  --bg-primary:#1b2f4a; --bg-secondary:#131d30;
   --bg-secondary-alt:#111a2b; --bg-header:#091021;
-  --text:#cdd8e6; --boring-fg:#a7bbce; --button-fg:#fff; --inverted-fg:#1a2848;
+  --text:#cdd8e6; --boring-fg:#a7bbce;
   --title:#f2f6fc; --outline:#06142b;
   --main:#5da93d; --main-hover:#8dc377; --main-pressed:#41772b;
-  --info:#009bee; --info-hover:#4cb9f3; --info-pressed:#007da7;
-  --error:#e02d2d; --error-hover:#e96c6c; --error-pressed:#9d2020;
-  --warn:#ffa10b; --warn-hover:#ffbd54; --warn-pressed:#b37108;
+  --info:#009bee;
+  --error:#e02d2d; --error-hover:#e96c6c;
+  --warn:#ffa10b;
   --el:#455a7e; --el-hover:#5e7190; --el-pressed:#263f61; --el-header:#162841;
   --r-sm:8px; --r-md:12px; --el-h:32px;
   --font:"Glacial Indifference",system-ui,sans-serif;
-  --mono:ui-monospace,Menlo,Consolas,monospace;
-  /* names the page's markup and scripts still refer to */
-  --accent:var(--info); --muted:var(--boring-fg); --line:var(--el); --line2:var(--el-header);
+  --muted:var(--boring-fg);
+  --good:#5fe8c0; --bad:#ff5252;
 }
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
@@ -106,19 +105,19 @@ canvas{display:block; image-rendering:pixelated; margin:0 auto}
 #stage{container-type:inline-size}
 @container (min-width:600px){ #orig{margin-left:auto} }
 /* buttons: neutral blue-gray by default, green for the main action */
-button,.filebtn{
+button{
   font-family:var(--font); font-size:15px; font-weight:700; text-transform:uppercase; letter-spacing:.03em;
   height:var(--el-h); padding:0 14px; border:0; border-radius:var(--r-sm);
   background:var(--el); color:var(--boring-fg); cursor:pointer; user-select:none;
 }
-button:hover,.filebtn:hover{background:var(--el-hover); color:#fff}
-button:active,.filebtn:active{background:var(--el-pressed); padding-top:3px}
-button:focus-visible,.filebtn:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--info); outline-offset:2px}
+button:hover{background:var(--el-hover); color:#fff}
+button:active{background:var(--el-pressed); padding-top:3px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--info); outline-offset:2px}
 button.primary{background:var(--main); color:#fff; border-radius:16px; height:40px; font-size:20px; width:100%}
 button.primary:hover{background:var(--main-hover)}
 button.primary:active{background:var(--main-pressed)}
 button.primary:disabled{background:var(--main-pressed); opacity:.5; cursor:default}
-.row{display:grid; grid-template-columns:1fr auto; gap:8px; align-items:center; margin:8px 0}
+.row{display:grid; grid-template-columns:1fr auto; gap:8px; align-items:center; margin:8px 0 0}
 .row.child{padding-left:12px; border-left:3px solid var(--el-header)}
 .row label{color:var(--text)}
 .row .hint.limit{color:var(--warn); opacity:1}
@@ -146,19 +145,19 @@ input[type=checkbox]:checked::after{
 }
 input[type=checkbox]:checked:hover::after{background-color:var(--main-hover)}
 input[type=range]{-webkit-appearance:none; appearance:none; width:130px; height:28px; background:transparent; cursor:pointer}
-input[type=range]::-webkit-slider-runnable-track{height:8px; border-radius:4px; background:var(--el-pressed)}
-input[type=range]::-moz-range-track{height:8px; border-radius:4px; background:var(--el-pressed)}
+input[type=range]::-webkit-slider-runnable-track{height:8px; border-radius:4px; background:var(--track, var(--el-pressed))}
+input[type=range]::-moz-range-track{height:8px; border-radius:4px; background:var(--track, var(--el-pressed))}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none; width:18px; height:24px; margin-top:-8px; border-radius:6px; background:var(--el-hover); border:0}
 input[type=range]::-moz-range-thumb{width:18px; height:24px; border-radius:6px; background:var(--el-hover); border:0}
 input[type=range]:hover::-webkit-slider-thumb{background:#7d8fae}
 input[type=range]:disabled{opacity:.5; cursor:default}
 dl.stats{display:grid; grid-template-columns:auto 1fr; gap:4px 14px; margin:0}
+.row + dl.stats{margin-top:8px}
 dl.stats dt{color:var(--boring-fg)}
 dl.stats dd{margin:0; text-align:right; font-variant-numeric:tabular-nums; color:#fff}
-dl.stats .err-good{color:#5fe8c0}
+dl.stats .err-good{color:var(--good)}
 dl.stats .err-warn{color:var(--warn)}
-dl.stats .err-bad{color:#ff5252}
-dl.stats > dt:nth-of-type(even), dl.stats > dt:nth-of-type(even) + dd{background:transparent}
+dl.stats .err-bad{color:var(--bad)}
 .note{border-left:4px solid var(--info); background:var(--bg-secondary-alt); border-radius:0 var(--r-sm) var(--r-sm) 0; padding:8px 12px; margin-top:10px; font-size:14px}
 .note.warn{border-color:var(--warn)}
 .note.bad{border-color:var(--error)}
@@ -245,7 +244,8 @@ kbd{font-family:var(--font); background:var(--el); color:#fff; border-radius:4px
         <label for="down">Downsample factor <span class="hint" id="downOut"></span></label>
         <span style="display:flex; gap:6px">
           <input type="number" id="down" min="1" step="1" value="1" style="width:92px">
-          <button class="ghost" id="downReset" title="Back to the image's own resolution">Reset</button>
+          <button class="ghost" id="downReset" title="Back to the image's own resolution, or for very large
+images, the highest that can be converted">Reset</button>
         </span>
       </div>
       <div class="row">
@@ -255,18 +255,6 @@ kbd{font-family:var(--font); background:var(--el); color:#fff; border-radius:4px
       <div class="row">
         <label for="smooth">Smooth resampling <span class="hint">turn off for pixel art</span></label>
         <input type="checkbox" id="smooth" checked>
-      </div>
-    </div>
-
-    <div class="panel">
-      <h2>Colors</h2>
-      <div class="row">
-        <label for="alpha">Alpha cutoff <span class="hint" id="alphaOut">128</span></label>
-        <input type="range" id="alpha" min="0" max="255" value="128">
-      </div>
-      <div class="row">
-        <label for="quality">Quality <span class="hint" id="qualityOut">best</span></label>
-        <input type="range" id="quality" min="0" max="100" step="1" value="100">
       </div>
     </div>
 
@@ -308,22 +296,30 @@ kbd{font-family:var(--font); background:var(--el); color:#fff; border-radius:4px
 
     </div>
 
+    <div class="panel">
+      <h2>Colors</h2>
+      <div class="row">
+        <label for="quality">Quality <span class="hint" id="qualityOut">best</span></label>
+        <input type="range" id="quality" min="0" max="100" step="1" value="100">
+      </div>
+      <dl class="stats">
+        <dt><abbr title="How close it looks to the original with the whole image in view.
+Higher is better, and 6 dB more means half the color error. Both
+images are blurred by 0.1% of the longer side before comparing,
+and flat areas count more.">Visual quality</abbr></dt><dd id="sVisual">-</dd>
+      </dl>
+      <div class="row" id="rowAlpha">
+        <label for="alpha">Alpha cutoff <span class="hint" id="alphaOut">128</span></label>
+        <input type="range" id="alpha" min="0" max="255" value="128">
+      </div>
+    </div>
+
     <div class="panel output">
       <h2>Output</h2>
       <dl class="stats">
         <dt>Resolution</dt><dd id="sRes">-</dd>
         <dt>Dimensions</dt><dd id="sStuds">-</dd>
         <dt>Text bricks</dt><dd id="sBricks">-</dd>
-        <dt><abbr title="How different it looks with the whole image in view. Lower is
-better. It's the color error after blurring both images by
-0.1% of the longer side, with flat areas counting more.">Visual quality</abbr></dt><dd id="sVisual">-</dd>
-      </dl>
-      <hr class="split">
-      <dl class="stats">
-        <dt>Bytes</dt><dd id="sChars">-</dd>
-        <dt><abbr title="How many times the color changes. Each one costs
-16 bytes, or 13 with short color tags.">Color tags</abbr></dt><dd id="sTags">-</dd>
-        <dt><abbr title="Euclidean distance in OKLab, times 100">Color error</abbr> (<abbr title="RMS (root mean square), with flat areas counting more">avg</abbr> / max)</dt><dd id="sErr"><span id="sAvg">-</span><span id="sMax"></span></dd>
       </dl>
       <div id="msg"></div>
       <div style="margin-top:12px"><button class="primary" id="save" disabled>Save .brz</button></div>
@@ -349,7 +345,7 @@ Higher protects flat areas more, and gives up busy ones sooner.">Flatness weight
         </div>
         <div class="row">
           <label for="beta"><abbr title="PELT's beta parameter. Higher merges more.">Color tag penalty</abbr> <span class="hint">set by quality</span></label>
-          <input type="number" id="beta" min="0" step="any" value="0.1">
+          <input type="number" id="beta" min="0" step="any" value="0.00001">
         </div>
 
         <hr class="split">
@@ -359,8 +355,16 @@ Higher protects flat areas more, and gives up busy ones sooner.">Flatness weight
         </div>
         <div class="row">
           <label for="limit">Max bytes per component <span class="hint">UTF-8</span></label>
-          <input type="number" id="limit" min="100" max="32768" step="256" value="32768">
+          <input type="number" id="limit" min="256" max="32768" step="256" value="32768">
         </div>
+
+        <hr class="split">
+        <dl class="stats">
+          <dt>Bytes</dt><dd id="sChars">-</dd>
+          <dt><abbr title="How many times the color changes. Each one costs
+16 bytes, or 13 with short color tags.">Color tags</abbr></dt><dd id="sTags">-</dd>
+          <dt><abbr title="Euclidean distance in OKLab, times 100">Color error</abbr> (<abbr title="RMS (root mean square), with flat areas counting more">avg</abbr> / max)</dt><dd><span id="sAvg">-</span><span id="sMax"></span></dd>
+        </dl>
       </details>
     </div>
   </section>
@@ -394,8 +398,8 @@ Higher protects flat areas more, and gives up busy ones sooner.">Flatness weight
    The world has X to the right, Y toward the viewer and Z up. A text offset has
    X to the right, Y up and Z toward the viewer.
 
-   Color distances are in OKLab, times 100 wherever they are shown or set by
-   the user. */
+   Color distances are in OKLab, where black to white is 1. The color error is
+   shown times 100. */
 
 // ===== CORE START (no DOM in here, so it also runs in node) =====
 const SPACE = " ";        // one transparent pixel
@@ -454,8 +458,11 @@ function pixelKey(w, h, o) {
    Those at the end of a row are dropped by rowEnd, as they'd only cost bytes.
 
    Neighboring runs with the same color share a palette index, so encode can
-   compare indices instead of strings. */
-function readCells(data, w, h, o) {
+   compare indices instead of strings.
+
+   sample is only for sampleStrips, whose weights and blur are those of the
+   whole image. */
+function readCells(data, w, h, o, sample) {
   const { alphaThreshold, short } = o;
   const cells = new Int32Array(w * h).fill(-1);   // -1 is transparent
   const palette = [];
@@ -467,15 +474,38 @@ function readCells(data, w, h, o) {
     rowEnd[y] = end;
   }
   const lab = labOf(data);
-  const weights = flatWeights(data, lab, w, h, alphaThreshold);
+  const weights = sample ? sample.weights : flatWeights(data, lab, w, h, alphaThreshold);
   const painter = makePainter(data, lab, alphaThreshold, short, weights, cells, palette, shown);
   // the painter gets strength 1, so the reported error is comparable between
   // different strengths
   const pull = o.flat === 1 ? weights : weights.map(v => Math.pow(v, o.flat));
   mergePelt(data, lab, w, h, o, pull, painter);
-  const visual = visualError(data, shown, w, h, weights);
+  const sigma = sample ? sample.sigma : EYE_BLUR * Math.max(w, h);
+  const visual = visualQuality(data, shown, w, h, weights, sigma);
   return Object.assign({ cells, palette, rowEnd, shown, visual }, painter.stats());
 }
+
+/* A few strips of the image, evenly spaced, to quickly estimate the visual
+   quality of other settings. Strips and not single rows, as the blur also goes
+   up and down. */
+const SAMPLE_PIXELS = 1e5;
+function sampleStrips(data, w, h, o) {
+  const weights = flatWeights(data, labOf(data), w, h, o.alphaThreshold);
+  const sigma = EYE_BLUR * Math.max(w, h);
+  const rows = PLAIN_BLOCK;
+  const all = Math.ceil(h / rows), count = Math.ceil(SAMPLE_PIXELS / (w * rows));
+  if (count >= all) return { data, w, h, weights, sigma };
+  const part = { data: new Uint8ClampedArray(count * rows * w * 4), w, h: count * rows,
+                 weights: new Float32Array(count * rows * w), sigma };
+  for (let k = 0; k < count; k++) {
+    // whole blocks, so the last one is left out if the image cuts it off
+    const from = Math.floor((k + 0.5) / count * Math.floor(h / rows)) * rows * w, to = k * rows * w;
+    part.data.set(data.subarray(from * 4, (from + rows * w) * 4), to * 4);
+    part.weights.set(weights.subarray(from, from + rows * w), to);
+  }
+  return part;
+}
+const estimateVisual = (sample, o) => readCells(sample.data, sample.w, sample.h, o, sample).visual;
 
 /* Paints runs into cells, palette and shown, and adds up the color error. */
 function makePainter(data, lab, alphaThreshold, short, weights, cells, palette, shown) {
@@ -504,32 +534,58 @@ function makePainter(data, lab, alphaThreshold, short, weights, cells, palette, 
   };
 }
 
-/* The color error as seen with the whole image in view, where single pixels of a
-   large image blend together. So both images are blurred first, by a fixed part
-   of the longer side, and the results are comparable between resolutions. */
+/* How close the result looks with the whole image in view, in dB. Single pixels
+   of a large image blend together at that distance, so both images are blurred
+   first, by a fixed part of the longer side. That makes the results comparable
+   between resolutions.
+
+   Plain areas are left out of the average unless something is wrong there.
+   They're always perfect, so the background of a screenshot would hide that its
+   text is unreadable. */
 const EYE_BLUR = 0.001;
+const PLAIN_BLOCK = 8;    // pixels
 const originals = new WeakMap();    // the original only has to be blurred once
-function visualError(data, shown, w, h, weights) {
-  const sigma = EYE_BLUR * Math.max(w, h);
+function visualQuality(data, shown, w, h, weights, sigma) {
   const solid = i => shown[i * 4 + 3] > 0;
   let count = 0;
   for (let i = 0; i < w * h; i++) if (solid(i)) count++;
   let had = originals.get(data);
   if (!had || had.w !== w || had.count !== count) {
-    had = { w, count, view: blurredLab(data, solid, w, h, sigma, weights) };
+    had = { w, count, view: blurredLab(data, solid, w, h, sigma, weights),
+            detailed: detailedBlocks(data, solid, w, h) };
     originals.set(data, had);
   }
   const a = had.view, b = blurredLab(shown, solid, w, h, sigma, weights);
+  const blocksWide = Math.ceil(w / PLAIN_BLOCK);
   let sum = 0, total = 0;
   for (let i = 0; i < a.weight.length; i++) {
     const k = a.weight[i];
     if (!k) continue;
-    sum += k * ((a.lab[i * 3] - b.lab[i * 3]) ** 2 +
-                (a.lab[i * 3 + 1] - b.lab[i * 3 + 1]) ** 2 +
-                (a.lab[i * 3 + 2] - b.lab[i * 3 + 2]) ** 2);
+    const e = (a.lab[i * 3] - b.lab[i * 3]) ** 2 +
+              (a.lab[i * 3 + 1] - b.lab[i * 3 + 1]) ** 2 +
+              (a.lab[i * 3 + 2] - b.lab[i * 3 + 2]) ** 2;
+    const x = (i % a.width) * a.shrink, y = ((i / a.width) | 0) * a.shrink;
+    const block = ((y / PLAIN_BLOCK) | 0) * blocksWide + ((x / PLAIN_BLOCK) | 0);
+    if (!e && !had.detailed[block]) continue;
+    sum += k * e;
     total += k;
   }
-  return Math.sqrt(sum / (total || 1)) * 100;
+  // 0 dB is an error of 1, the distance from black to white
+  return sum ? -10 * Math.log10(sum / total) : Infinity;   // of the squared error
+}
+
+/* Which blocks of the original have more than one color, 1 or 0 for each. */
+function detailedBlocks(data, solid, w, h) {
+  const wide = Math.ceil(w / PLAIN_BLOCK);
+  const detailed = new Uint8Array(wide * Math.ceil(h / PLAIN_BLOCK));
+  const differ = (i, j) => solid(j) && (data[i * 4] !== data[j * 4] ||
+    data[i * 4 + 1] !== data[j * 4 + 1] || data[i * 4 + 2] !== data[j * 4 + 2]);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x;
+    if (solid(i) && ((x && differ(i, i - 1)) || (y && differ(i, i - w))))
+      detailed[((y / PLAIN_BLOCK) | 0) * wide + ((x / PLAIN_BLOCK) | 0)] = 1;
+  }
+  return detailed;
 }
 
 /* Blurs in linear light, as eyes do, and returns OKLab. Large images are shrunk
@@ -561,7 +617,7 @@ function blurredLab(rgba, solid, w, h, sigma, weights) {
     linearToLab(both[i * 4] / m, both[i * 4 + 1] / m, both[i * 4 + 2] / m, one);
     lab[i * 3] = one[0]; lab[i * 3 + 1] = one[1]; lab[i * 3 + 2] = one[2];
   }
-  return { lab, weight };
+  return { lab, weight, width: sw, shrink: f };
 }
 
 /* Blurs `lines` lines of `len` pixels, which are `step` apart along a line. */
@@ -659,8 +715,7 @@ function busyGrid(steps, w, h) {
 function mergePelt(data, lab, w, h, o, weights, painter) {
   const points = gatherPoints(data, lab, w * h, o.alphaThreshold, weights);
   if (!points.n) return;
-  // o.beta is for squared errors of colors times 100
-  const cuts = segment(points, Math.max(0, o.beta) / 1e4);
+  const cuts = segment(points, Math.max(0, o.beta));
 
   const { n, at, pN, pL, pA, pB } = points;
   const out = [0, 0, 0];
@@ -783,10 +838,9 @@ function encode(cells, palette, rowEnd, w, h, limit, short, glyph) {
   const open = (row, col) => {
     if (col + worst > limit) {
       throw new Error(
-        "A single row needs more bytes than one component holds. " +
-        "With " + tagLen + "-byte color tags the widest workable image is " +
-        (limit - worst) + " pixels; this one is " + w +
-        ". Raise the downsample factor to resample it smaller."
+        "The image is too wide. A text component has to fit a whole row, which is about " +
+        (limit - worst) + " pixels at most, and this image is " + w + " wide. " +
+        "Raise the downsample factor, or the max bytes per component if you lowered it."
       );
     }
     ch = { startRow: row, text: "", len: 0, color: -1 };
@@ -1270,7 +1324,7 @@ function hex3(r, g, b) {
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { convert, encode, readCells, placeBricks, buildSave, makePrefab, pixelKey, SPACE, HYPHEN, BLOCK, PIXEL, BIG_PIXEL, BR };
+  module.exports = { convert, encode, readCells, sampleStrips, estimateVisual, placeBricks, buildSave, makePrefab, pixelKey, SPACE, HYPHEN, BLOCK, PIXEL, BIG_PIXEL, BR };
 }
 // ===== CORE END =====
 
@@ -1283,6 +1337,7 @@ const state = {
   perPixel: 3e-3,  // ms per pixel, updated after each slow run
   runToken: 0,
   raster: null,    // { key, data } of the last rasterise
+  opaque: false,   // the image has no transparency
   memo: {},        // for convert
   pps: 5,          // pixels per stud asked for
   resW: 0, resH: 0 // resolution asked for; fitted() applies the limit
@@ -1292,23 +1347,27 @@ const state = {
 /* ---------------- loading an image */
 
 function loadFile(file) {
-  if (!file || !file.type.startsWith("image/")) return;
+  if (!file) return;
   const named = (file.name || "").replace(/\.[^.]+$/, "") || "pasted";
   state.name = named;
   createImageBitmap(file).then(bm => {
     state.bitmap = bm;
+    state.result = null;
     $("fileName").textContent = (file.name || "pasted image") + "  " + bm.width + "x" + bm.height;
     $("drop").style.display = "none";
     $("stage").classList.add("on");
     state.raster = null; state.memo = {};
-    state.resW = bm.width; state.resH = bm.height;
-    state.factor = 1;
+    uncolorQuality();
+    $("quality").value = 100;      // the right one depends on the image
+    showQuality();
+    state.factor = smallestFactor();
+    ({ w: state.resW, h: state.resH } = shrunkBy(state.factor));
     setPps(5);                                        // 1x, as pixels are 2cm
     showStuds();
     showFactor();
     state.zoom = 1;
     run();
-  }).catch(() => setMessage("That file did not decode as an image.", "bad"));
+  }).catch(() => setMessage("Your browser couldn't open that file as an image. Try a PNG or JPEG.", "bad"));
 }
 
 function pick() {
@@ -1320,10 +1379,14 @@ function pick() {
 
 function unload() {
   state.bitmap = null; state.result = null;
+  sizePreview(0, 0);
   state.data = null; state.raster = null; state.memo = {};
+  uncolorQuality();
   $("stage").classList.remove("on");
   $("drop").style.display = "flex";
   $("save").disabled = true;
+  state.opaque = false;
+  showAlpha();
   setMessage("", "");
   ["sRes", "sStuds", "sBricks", "sChars", "sTags"].forEach(id => $(id).textContent = "-");
   clearError();
@@ -1344,11 +1407,12 @@ function doRun() {
   const o = opts();
   const { w, h } = fitted();
   state.w = w; state.h = h;
-  if (w * h > 6e6) {
+  if (w * h > MAX_PIXELS) {
     // so the old result can't be saved
     state.result = null; state.data = null; state.raster = null;
-    const cv = $("preview"); cv.width = 0; cv.height = 0;
-    setMessage("That is over six million pixels. Shrink it before converting.", "bad");
+    sizePreview(0, 0);
+    setMessage("This resolution is too large to convert. A downsample factor of " +
+               smallestFactor() + " or more will work.", "bad");
     showStats();
     return;
   }
@@ -1363,6 +1427,7 @@ function doRun() {
   const token = ++state.runToken;
   if (!heavy) return finish();
   $("busy").hidden = false;
+  if (!state.result) { paint(); showStats(); }    // a new image, so don't leave the old one up
   requestAnimationFrame(() => requestAnimationFrame(() => {
     if (token === state.runToken) finish();       // unless a newer run started
     $("busy").hidden = true;
@@ -1376,9 +1441,8 @@ function doRun() {
       if (spent > 40) state.perPixel = spent / (w * h);   // short ones are too noisy, or cached
       const n = state.result.outside;
       setMessage(n
-        ? n + " of " + state.result.chunks.length + " text bricks could not fit inside the picture and " +
-          "stick out past its edge. The image still shows correctly; only the invisible bricks are outside. " +
-          "Lower pixels per stud, or make the picture bigger, to give them room."
+        ? n + " of " + state.result.chunks.length + " text bricks don't fit behind the image and stick out " +
+          "past its edge. It still looks right, but making it larger or lowering the resolution gives them room."
         : "", "warn");
     } catch (err) {
       state.result = null;
@@ -1387,7 +1451,48 @@ function doRun() {
     paint();
     showStats();
     $("busy").hidden = true;
+    if (state.result) colorQuality(data, w, h, o);
   }
+}
+
+/* Colors the quality slider like the visual quality it would give, estimated at
+   a few points from high to low. Each is a separate task, so the page stays
+   responsive. */
+const QUALITY_POINTS = [100, 85, 70, 55, 40, 25, 10, 0];
+let colored = {};      // what the slider is colored for, or about to be
+function colorQuality(data, w, h, o) {
+  const key = [w, h, o.alphaThreshold, o.short, o.flat].join("/");
+  if (colored.data === data && colored.key === key) return;
+  const job = colored = { data, key };
+  let sample = null;
+  const seen = [];
+  const next = () => {
+    if (job !== colored) return;            // a newer one started
+    if (!sample) sample = sampleStrips(data, w, h, o);
+    const q = QUALITY_POINTS[seen.length];
+    const visual = Math.min(100, estimateVisual(sample, Object.assign({}, o, { beta: betaOf(q) })));
+    seen.push({ q, visual });
+    if (visual > VISUAL_BAD && seen.length < QUALITY_POINTS.length) return setTimeout(next);
+    paintQuality(whereReaches(seen, VISUAL_BAD), whereReaches(seen, VISUAL_WARN));
+  };
+  setTimeout(next);
+}
+/* The quality at which the estimates drop to a limit, or 0 if they don't. */
+function whereReaches(seen, limit) {
+  const i = seen.findIndex(p => p.visual <= limit);
+  if (i <= 0) return i ? 0 : 100;
+  const a = seen[i - 1], b = seen[i];
+  return b.q + (a.q - b.q) * (limit - b.visual) / (a.visual - b.visual);
+}
+function paintQuality(bad, warn) {
+  // where the thumb's middle would be; it's 18px wide and stops at the ends
+  const at = q => q <= 0 ? "0" : q >= 100 ? "100%" : "calc(9px + (100% - 18px) * " + (q / 100).toFixed(3) + ")";
+  $("quality").style.setProperty("--track", "linear-gradient(to right," +
+    "var(--bad) " + at(bad) + ",var(--warn) 0 " + at(warn) + ",var(--good) 0)");
+}
+function uncolorQuality() {
+  colored = {};
+  $("quality").style.removeProperty("--track");
 }
 
 /* The image at this resolution. Cached, and convert also relies on getting the
@@ -1404,6 +1509,8 @@ function rasterise(w, h) {
   ctx.drawImage(state.bitmap, 0, 0, w, h);
   const data = ctx.getImageData(0, 0, w, h).data;
   state.raster = { key, data };
+  state.opaque = isOpaque(data);
+  showAlpha();
   return data;
 }
 
@@ -1415,7 +1522,7 @@ function opts() {
     short: $("hex4").checked,
     beta: beta(),
     flat: Math.min(4, Math.max(0, parseFloat($("flat").value) || 0)),
-    limit: Math.max(100, +$("limit").value || 32768),
+    limit: clamp(+$("limit").value || 32768, 256, 32768),
     // a sticker is drawn at the back of the bricks
     baseZ: (+$("baseZ").value || 0) - ($("sticker").checked ? 2 * MICRO_HALF : 0),
     material: +$("material").value,
@@ -1433,24 +1540,21 @@ function opts() {
 
 function paint() {
   if (!state.data) return;      // the image is too large
-  const cv = $("preview"), w = state.w, h = state.h;
-  const z = state.zoom;
-  cv.width = w * z; cv.height = h * z;
-  const ctx = cv.getContext("2d");
-  ctx.imageSmoothingEnabled = false;
+  const { w, h, zoom, bitmap } = state;
+  const ctx = $("preview").getContext("2d");
 
-  /* While the button or S is held. */
-  if (state.showOriginal && state.bitmap) {
-    ctx.imageSmoothingEnabled = true;
-    ctx.clearRect(0, 0, cv.width, cv.height);
-    ctx.drawImage(state.bitmap, 0, 0, cv.width, cv.height);
+  /* While the button or S is held. Drawn with as much detail as the image has
+     and the zoom can show. */
+  if (state.showOriginal && bitmap) {
+    const most = Math.sqrt(MAX_PIXELS / (w * h));
+    const k = Math.min(zoom, Math.max(1, bitmap.width / w), most);
+    sizePreview(Math.ceil(w * k), Math.ceil(h * k));
+    ctx.drawImage(bitmap, 0, 0, ctx.canvas.width, ctx.canvas.height);
     return;
   }
 
-  const src = document.createElement("canvas");
-  src.width = w; src.height = h;
-  const sctx = src.getContext("2d");
-  const img = sctx.createImageData(w, h);
+  sizePreview(w, h);
+  const img = ctx.createImageData(w, h);
   // the exact colors that get saved
   if (state.result) img.data.set(state.result.shown);
   else {
@@ -1462,9 +1566,21 @@ function paint() {
       img.data[j + 2] = state.data[j + 2]; img.data[j + 3] = 255;
     }
   }
-  sctx.putImageData(img, 0, 0);
-  ctx.clearRect(0, 0, cv.width, cv.height);
-  ctx.drawImage(src, 0, 0, cv.width, cv.height);
+  ctx.putImageData(img, 0, 0);
+}
+
+/* Sets the canvas resolution, which also clears it. The zoom is left to CSS, as
+   a canvas with every zoomed pixel can use up all the memory. */
+function sizePreview(width, height) {
+  const cv = $("preview");
+  cv.width = width; cv.height = height;
+  cv.style.imageRendering = state.showOriginal ? "auto" : "";
+  zoomPreview();
+}
+function zoomPreview() {
+  const cv = $("preview"), shown = cv.width > 0;
+  cv.style.width = (shown ? state.w * state.zoom : 0) + "px";
+  cv.style.height = (shown ? state.h * state.zoom : 0) + "px";
 }
 
 function showStats() {
@@ -1475,8 +1591,8 @@ function showStats() {
     $("save").disabled = true; return; }
   const total = r.chunks.reduce((a, c) => a + c.len, 0);
   $("sBricks").textContent = r.chunks.length.toLocaleString();
-  $("sVisual").textContent = r.visual.toFixed(2);
-  $("sVisual").className = r.visual >= VISUAL_BAD ? "err-bad" : r.visual >= VISUAL_WARN ? "err-warn" : "err-good";
+  $("sVisual").textContent = r.visual === Infinity ? "perfect" : r.visual.toFixed(1) + " dB";
+  $("sVisual").className = r.visual <= VISUAL_BAD ? "err-bad" : r.visual <= VISUAL_WARN ? "err-warn" : "err-good";
   $("sChars").textContent = total.toLocaleString();
   $("sTags").textContent = r.tags.toLocaleString();
   $("sAvg").textContent = r.rmse.toFixed(2);
@@ -1484,9 +1600,9 @@ function showStats() {
   $("save").disabled = false;
 }
 
-/* Limits for the visual quality, chosen by eye: streaks start to show around the
-   first, and are obvious by the second. */
-const VISUAL_WARN = 1, VISUAL_BAD = 3;
+/* Limits for the visual quality in dB, chosen by eye: streaks start to show
+   around the first, and are obvious by the second. */
+const VISUAL_WARN = 40, VISUAL_BAD = 30;
 function clearError() {
   $("sAvg").textContent = $("sVisual").textContent = "-";
   $("sMax").textContent = $("sVisual").className = "";
@@ -1494,9 +1610,11 @@ function clearError() {
 
 function fmt(v) { return (Math.round(v * 100) / 100).toString(); }
 
+const NO_WRITER = "The library that writes .brz files didn't load, so saving won't work. " +
+                  "Check your connection, then reload the page.";
 function setMessage(text, kind) {
   if (!text && !writer()) {      // always warn when saving can't work
-    text = "brs-js did not load from the CDN, so saving will not work. Reload with a connection.";
+    text = NO_WRITER;
     kind = "bad";
   }
   const box = $("msg");
@@ -1511,7 +1629,7 @@ function setMessage(text, kind) {
 
 function save() {
   const write = writer();
-  if (!write) { setMessage("brs-js did not load. Check the network tab, then reload.", "bad"); return; }
+  if (!write) { setMessage(NO_WRITER, "bad"); return; }
   const r = state.result;
   if (!r) return;
   try {
@@ -1526,10 +1644,8 @@ function save() {
   }
 }
 
-function writer() {
-  const B = window.BRS || {};
-  return (B.brdb && B.brdb.writeBrzLegacy) || B.writeBrzLegacy || null;
-}
+/* Missing if the script was blocked or the connection failed. */
+const writer = () => window.BRS?.brdb?.writeBrzLegacy;
 
 
 /* ---------------- size and resolution */
@@ -1537,8 +1653,10 @@ function writer() {
 function applyWidth() {
   const w = studsIn("wStuds");
   if (w === null || !state.bitmap) return;          // still typing
+  const h = studsIn("hStuds") ?? state.resH / state.pps;
   setPps(state.resW / w);                            // same pixels at another size
   if (locked()) $("hStuds").value = +(state.resH / state.pps).toFixed(2);
+  else state.resH = Math.max(1, Math.round(h * state.pps));
   showFactor();
   run();
 }
@@ -1556,6 +1674,14 @@ function applyHeight() {
   run();
 }
 
+/* Turning it on goes back to the image's own ratio, by changing the height. */
+function applyLock() {
+  if (!locked() || !state.bitmap) return;
+  state.resH = Math.max(1, Math.round(state.resW * state.bitmap.height / state.bitmap.width));
+  showStuds();
+  run();
+}
+
 function applyPps() {
   const v = parseFloat($("pps").value);
   if (!Number.isFinite(v) || v <= 0) return;
@@ -1563,7 +1689,7 @@ function applyPps() {
   const w = studsIn("wStuds") ?? state.resW / state.pps;
   const h = studsIn("hStuds") ?? state.resH / state.pps;
   const ceiling = state.bitmap ? state.bitmap.width / w : Infinity;   // no upscaling
-  state.pps = Math.min(Math.max(v, 1), ceiling);
+  state.pps = Math.min(Math.max(v, MIN_PPS), ceiling);
   state.resW = Math.max(1, Math.round(w * state.pps));
   state.resH = Math.max(1, Math.round(h * state.pps));
   state.factor = effectiveFactor();
@@ -1589,9 +1715,24 @@ function applyFactor() {
 
 function resetFactor() {
   if (!state.bitmap) return;
-  $("down").value = 1;
+  $("down").value = smallestFactor();
   applyFactor();
   showFactor();        // at the size limit it stays above 1
+}
+
+/* Above this, converting takes too long and the save is huge anyway. Larger
+   images start at the smallest whole factor that brings them under it. */
+const MAX_PIXELS = 6e6;
+function smallestFactor() {
+  for (let k = 1; ; k++) {
+    const { w, h } = shrunkBy(k);
+    if (w * h <= MAX_PIXELS) return k;
+  }
+}
+function shrunkBy(k) {
+  const { width, height } = state.bitmap;
+  const w = Math.max(1, Math.round(width / k));
+  return { w, h: Math.max(1, Math.round(w * height / width)) };
 }
 
 /* The resolution to use: what was asked for, or less if the text would be
@@ -1661,9 +1802,9 @@ const locked = () => $("lockAspect").checked;
 
 /* ---------------- other settings */
 
-/* Quality 0 to 100 is beta 10000 to 0.1, on a log scale. */
-const betaOf = q => Math.pow(10, (100 - q) / 20 - 1);
-const qualityOf = b => Math.min(100, Math.max(0, Math.round(100 - 20 * (Math.log10(b) + 1))));
+/* Quality 0 to 100 is beta 1 to 0.00001, on a log scale. */
+const betaOf = q => Math.pow(10, -q / 20);
+const qualityOf = b => Math.min(100, Math.max(0, Math.round(-20 * Math.log10(b))));
 function beta() {
   const b = parseFloat($("beta").value);
   return b >= 0 ? b : betaOf(+$("quality").value);
@@ -1683,7 +1824,17 @@ function showQualityLabel() {
   $("qualityOut").textContent = +$("quality").value >= 100 ? "best" : $("quality").value;
 }
 
-const showAlpha = () => { $("alphaOut").textContent = $("alpha").value; run(); };
+/* The cutoff does nothing if the image has no transparency. */
+function showAlpha() {
+  $("alpha").disabled = state.opaque;
+  $("rowAlpha").style.opacity = state.opaque ? 0.4 : 1;
+  $("alphaOut").textContent = state.opaque ? "image is opaque" : $("alpha").value;
+}
+function isOpaque(data) {
+  for (let i = 3; i < data.length; i += 4) if (data[i] < 255) return false;
+  return true;
+}
+const applyAlpha = () => { showAlpha(); run(); };
 
 const showSlider = () => { showMaterial(); run(); };
 
@@ -1740,7 +1891,7 @@ function holdForOriginal(btn) {
 function zoomBy(k) {
   state.zoom = Math.min(16, Math.max(0.25, state.zoom * k));
   $("zoomLabel").textContent = state.zoom + "x";
-  paint();
+  if (state.showOriginal) paint(); else zoomPreview();
 }
 
 /* Lets the wheel change a number field or slider by `grain`: ten times that with
@@ -1766,7 +1917,11 @@ function wheelable(id, after, grain, fine) {
     el.value = next;
     after();
   };
-  el.addEventListener("wheel", e => { e.preventDefault(); move(e.deltaY < 0, e); }, { passive: false });
+  el.addEventListener("wheel", e => {
+    if (el.disabled) return;      // disabled sliders still get wheel events
+    e.preventDefault();
+    move(e.deltaY < 0, e);
+  }, { passive: false });
   el.addEventListener("keydown", e => {
     // the browser handles arrows without ctrl
     if (!fine || !(e.ctrlKey || e.metaKey)) return;
@@ -1821,7 +1976,7 @@ $("hStuds").addEventListener("input", applyHeight);
 ["wStuds", "hStuds"].forEach(id => $(id).addEventListener("change", () => {
   if (state.bitmap) { showStuds(); run(); }
 }));
-$("lockAspect").addEventListener("change", () => { if (state.bitmap) { showStuds(); run(); } });
+$("lockAspect").addEventListener("change", applyLock);
 
 $("pps").addEventListener("input", applyPps);
 $("down").addEventListener("input", applyFactor);
@@ -1834,8 +1989,8 @@ wheelable("down", applyFactor, 1, 0.01);
 // this decides how the size limit is applied
 $("smooth").addEventListener("change", () => { showPps(); showFactor(); });
 
-$("alpha").addEventListener("input", showAlpha);
-wheelable("alpha", showAlpha, 16);
+$("alpha").addEventListener("input", applyAlpha);
+wheelable("alpha", applyAlpha, 16);
 
 $("quality").addEventListener("input", showQuality);
 wheelable("quality", showQuality, 1);
@@ -1854,8 +2009,7 @@ wheelable("slider", showSlider, 1);
 showMaterial();
 showQualityLabel();
 $("ver").textContent = "v" + VERSION;
-
-window.addEventListener("load", () => setMessage("", ""));
+setMessage("", "");       // warns right away if the library is missing
 </script>
 </body>
 </html>
