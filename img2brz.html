@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "2.2.2";</script>
+<script>var IMG2BRZ_VERSION = "2.2.3";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -245,7 +245,8 @@ kbd{font-family:var(--font); background:var(--el); color:#fff; border-radius:4px
         <label for="down">Downsample factor <span class="hint" id="downOut"></span></label>
         <span style="display:flex; gap:6px">
           <input type="number" id="down" min="1" step="1" value="1" style="width:92px">
-          <button class="ghost" id="downReset" title="Back to the image's own resolution">Reset</button>
+          <button class="ghost" id="downReset" title="Back to the image's own resolution, or for very large
+images, the highest that can be converted">Reset</button>
         </span>
       </div>
       <div class="row">
@@ -1303,8 +1304,8 @@ function loadFile(file) {
     $("drop").style.display = "none";
     $("stage").classList.add("on");
     state.raster = null; state.memo = {};
-    state.resW = bm.width; state.resH = bm.height;
-    state.factor = 1;
+    state.factor = smallestFactor();
+    ({ w: state.resW, h: state.resH } = shrunkBy(state.factor));
     setPps(5);                                        // 1x, as pixels are 2cm
     showStuds();
     showFactor();
@@ -1346,11 +1347,12 @@ function doRun() {
   const o = opts();
   const { w, h } = fitted();
   state.w = w; state.h = h;
-  if (w * h > 6e6) {
+  if (w * h > MAX_PIXELS) {
     // so the old result can't be saved
     state.result = null; state.data = null; state.raster = null;
     const cv = $("preview"); cv.width = 0; cv.height = 0;
-    setMessage("That is over six million pixels. Shrink it before converting.", "bad");
+    setMessage("This resolution is too large to convert. A downsample factor of " +
+               smallestFactor() + " or more will work.", "bad");
     showStats();
     return;
   }
@@ -1591,9 +1593,24 @@ function applyFactor() {
 
 function resetFactor() {
   if (!state.bitmap) return;
-  $("down").value = 1;
+  $("down").value = smallestFactor();
   applyFactor();
   showFactor();        // at the size limit it stays above 1
+}
+
+/* Above this, converting takes too long and the save is huge anyway. Larger
+   images start at the smallest whole factor that brings them under it. */
+const MAX_PIXELS = 6e6;
+function smallestFactor() {
+  for (let k = 1; ; k++) {
+    const { w, h } = shrunkBy(k);
+    if (w * h <= MAX_PIXELS) return k;
+  }
+}
+function shrunkBy(k) {
+  const { width, height } = state.bitmap;
+  const w = Math.max(1, Math.round(width / k));
+  return { w, h: Math.max(1, Math.round(w * height / width)) };
 }
 
 /* The resolution to use: what was asked for, or less if the text would be
