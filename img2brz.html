@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "2.2.15";</script>
+<script>var IMG2BRZ_VERSION = "2.3.0";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -33,6 +33,7 @@
   --r-sm:8px; --r-md:12px; --el-h:32px;
   --font:"Glacial Indifference",system-ui,sans-serif;
   --muted:var(--boring-fg);
+  --good:#5fe8c0; --bad:#ff5252;
 }
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
@@ -144,8 +145,8 @@ input[type=checkbox]:checked::after{
 }
 input[type=checkbox]:checked:hover::after{background-color:var(--main-hover)}
 input[type=range]{-webkit-appearance:none; appearance:none; width:130px; height:28px; background:transparent; cursor:pointer}
-input[type=range]::-webkit-slider-runnable-track{height:8px; border-radius:4px; background:var(--el-pressed)}
-input[type=range]::-moz-range-track{height:8px; border-radius:4px; background:var(--el-pressed)}
+input[type=range]::-webkit-slider-runnable-track{height:8px; border-radius:4px; background:var(--track, var(--el-pressed))}
+input[type=range]::-moz-range-track{height:8px; border-radius:4px; background:var(--track, var(--el-pressed))}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none; width:18px; height:24px; margin-top:-8px; border-radius:6px; background:var(--el-hover); border:0}
 input[type=range]::-moz-range-thumb{width:18px; height:24px; border-radius:6px; background:var(--el-hover); border:0}
 input[type=range]:hover::-webkit-slider-thumb{background:#7d8fae}
@@ -154,9 +155,9 @@ dl.stats{display:grid; grid-template-columns:auto 1fr; gap:4px 14px; margin:0}
 .row + dl.stats{margin-top:8px}
 dl.stats dt{color:var(--boring-fg)}
 dl.stats dd{margin:0; text-align:right; font-variant-numeric:tabular-nums; color:#fff}
-dl.stats .err-good{color:#5fe8c0}
+dl.stats .err-good{color:var(--good)}
 dl.stats .err-warn{color:var(--warn)}
-dl.stats .err-bad{color:#ff5252}
+dl.stats .err-bad{color:var(--bad)}
 .note{border-left:4px solid var(--info); background:var(--bg-secondary-alt); border-radius:0 var(--r-sm) var(--r-sm) 0; padding:8px 12px; margin-top:10px; font-size:14px}
 .note.warn{border-color:var(--warn)}
 .note.bad{border-color:var(--error)}
@@ -457,8 +458,11 @@ function pixelKey(w, h, o) {
    Those at the end of a row are dropped by rowEnd, as they'd only cost bytes.
 
    Neighboring runs with the same color share a palette index, so encode can
-   compare indices instead of strings. */
-function readCells(data, w, h, o) {
+   compare indices instead of strings.
+
+   sample is only for sampleStrips, whose weights and blur are those of the
+   whole image. */
+function readCells(data, w, h, o, sample) {
   const { alphaThreshold, short } = o;
   const cells = new Int32Array(w * h).fill(-1);   // -1 is transparent
   const palette = [];
@@ -470,15 +474,38 @@ function readCells(data, w, h, o) {
     rowEnd[y] = end;
   }
   const lab = labOf(data);
-  const weights = flatWeights(data, lab, w, h, alphaThreshold);
+  const weights = sample ? sample.weights : flatWeights(data, lab, w, h, alphaThreshold);
   const painter = makePainter(data, lab, alphaThreshold, short, weights, cells, palette, shown);
   // the painter gets strength 1, so the reported error is comparable between
   // different strengths
   const pull = o.flat === 1 ? weights : weights.map(v => Math.pow(v, o.flat));
   mergePelt(data, lab, w, h, o, pull, painter);
-  const visual = visualQuality(data, shown, w, h, weights);
+  const sigma = sample ? sample.sigma : EYE_BLUR * Math.max(w, h);
+  const visual = visualQuality(data, shown, w, h, weights, sigma);
   return Object.assign({ cells, palette, rowEnd, shown, visual }, painter.stats());
 }
+
+/* A few strips of the image, evenly spaced, to quickly estimate the visual
+   quality of other settings. Strips and not single rows, as the blur also goes
+   up and down. */
+const SAMPLE_PIXELS = 1e5;
+function sampleStrips(data, w, h, o) {
+  const weights = flatWeights(data, labOf(data), w, h, o.alphaThreshold);
+  const sigma = EYE_BLUR * Math.max(w, h);
+  const rows = PLAIN_BLOCK;
+  const all = Math.ceil(h / rows), count = Math.ceil(SAMPLE_PIXELS / (w * rows));
+  if (count >= all) return { data, w, h, weights, sigma };
+  const part = { data: new Uint8ClampedArray(count * rows * w * 4), w, h: count * rows,
+                 weights: new Float32Array(count * rows * w), sigma };
+  for (let k = 0; k < count; k++) {
+    // whole blocks, so the last one is left out if the image cuts it off
+    const from = Math.floor((k + 0.5) / count * Math.floor(h / rows)) * rows * w, to = k * rows * w;
+    part.data.set(data.subarray(from * 4, (from + rows * w) * 4), to * 4);
+    part.weights.set(weights.subarray(from, from + rows * w), to);
+  }
+  return part;
+}
+const estimateVisual = (sample, o) => readCells(sample.data, sample.w, sample.h, o, sample).visual;
 
 /* Paints runs into cells, palette and shown, and adds up the color error. */
 function makePainter(data, lab, alphaThreshold, short, weights, cells, palette, shown) {
@@ -518,8 +545,7 @@ function makePainter(data, lab, alphaThreshold, short, weights, cells, palette, 
 const EYE_BLUR = 0.001;
 const PLAIN_BLOCK = 8;    // pixels
 const originals = new WeakMap();    // the original only has to be blurred once
-function visualQuality(data, shown, w, h, weights) {
-  const sigma = EYE_BLUR * Math.max(w, h);
+function visualQuality(data, shown, w, h, weights, sigma) {
   const solid = i => shown[i * 4 + 3] > 0;
   let count = 0;
   for (let i = 0; i < w * h; i++) if (solid(i)) count++;
@@ -1298,7 +1324,7 @@ function hex3(r, g, b) {
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { convert, encode, readCells, placeBricks, buildSave, makePrefab, pixelKey, SPACE, HYPHEN, BLOCK, PIXEL, BIG_PIXEL, BR };
+  module.exports = { convert, encode, readCells, sampleStrips, estimateVisual, placeBricks, buildSave, makePrefab, pixelKey, SPACE, HYPHEN, BLOCK, PIXEL, BIG_PIXEL, BR };
 }
 // ===== CORE END =====
 
@@ -1331,6 +1357,7 @@ function loadFile(file) {
     $("drop").style.display = "none";
     $("stage").classList.add("on");
     state.raster = null; state.memo = {};
+    uncolorQuality();
     state.factor = smallestFactor();
     ({ w: state.resW, h: state.resH } = shrunkBy(state.factor));
     setPps(5);                                        // 1x, as pixels are 2cm
@@ -1352,6 +1379,7 @@ function unload() {
   state.bitmap = null; state.result = null;
   sizePreview(0, 0);
   state.data = null; state.raster = null; state.memo = {};
+  uncolorQuality();
   $("stage").classList.remove("on");
   $("drop").style.display = "flex";
   $("save").disabled = true;
@@ -1421,7 +1449,48 @@ function doRun() {
     paint();
     showStats();
     $("busy").hidden = true;
+    if (state.result) colorQuality(data, w, h, o);
   }
+}
+
+/* Colors the quality slider like the visual quality it would give, estimated at
+   a few points from high to low. Each is a separate task, so the page stays
+   responsive. */
+const QUALITY_POINTS = [100, 85, 70, 55, 40, 25, 10, 0];
+let colored = {};      // what the slider is colored for, or about to be
+function colorQuality(data, w, h, o) {
+  const key = [w, h, o.alphaThreshold, o.short, o.flat].join("/");
+  if (colored.data === data && colored.key === key) return;
+  const job = colored = { data, key };
+  let sample = null;
+  const seen = [];
+  const next = () => {
+    if (job !== colored) return;            // a newer one started
+    if (!sample) sample = sampleStrips(data, w, h, o);
+    const q = QUALITY_POINTS[seen.length];
+    const visual = Math.min(100, estimateVisual(sample, Object.assign({}, o, { beta: betaOf(q) })));
+    seen.push({ q, visual });
+    if (visual > VISUAL_BAD && seen.length < QUALITY_POINTS.length) return setTimeout(next);
+    paintQuality(whereReaches(seen, VISUAL_BAD), whereReaches(seen, VISUAL_WARN));
+  };
+  setTimeout(next);
+}
+/* The quality at which the estimates drop to a limit, or 0 if they don't. */
+function whereReaches(seen, limit) {
+  const i = seen.findIndex(p => p.visual <= limit);
+  if (i <= 0) return i ? 0 : 100;
+  const a = seen[i - 1], b = seen[i];
+  return b.q + (a.q - b.q) * (limit - b.visual) / (a.visual - b.visual);
+}
+function paintQuality(bad, warn) {
+  // where the thumb's middle would be; it's 18px wide and stops at the ends
+  const at = q => q <= 0 ? "0" : q >= 100 ? "100%" : "calc(9px + (100% - 18px) * " + (q / 100).toFixed(3) + ")";
+  $("quality").style.setProperty("--track", "linear-gradient(to right," +
+    "var(--bad) " + at(bad) + ",var(--warn) 0 " + at(warn) + ",var(--good) 0)");
+}
+function uncolorQuality() {
+  colored = {};
+  $("quality").style.removeProperty("--track");
 }
 
 /* The image at this resolution. Cached, and convert also relies on getting the
