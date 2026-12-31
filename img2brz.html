@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "2.2.1";</script>
+<script>var IMG2BRZ_VERSION = "2.2.2";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -350,7 +350,7 @@ Higher protects flat areas more, and gives up busy ones sooner.">Flatness weight
         </div>
         <div class="row">
           <label for="beta"><abbr title="PELT's beta parameter. Higher merges more.">Color tag penalty</abbr> <span class="hint">set by quality</span></label>
-          <input type="number" id="beta" min="0" step="any" value="0.1">
+          <input type="number" id="beta" min="0" step="any" value="0.00001">
         </div>
 
         <hr class="split">
@@ -395,8 +395,8 @@ Higher protects flat areas more, and gives up busy ones sooner.">Flatness weight
    The world has X to the right, Y toward the viewer and Z up. A text offset has
    X to the right, Y up and Z toward the viewer.
 
-   Color distances are in OKLab, times 100 wherever they are shown or set by
-   the user. */
+   Color distances are in OKLab, where black to white is 1. The color error is
+   shown times 100. */
 
 // ===== CORE START (no DOM in here, so it also runs in node) =====
 const SPACE = " ";        // one transparent pixel
@@ -662,8 +662,7 @@ function busyGrid(steps, w, h) {
 function mergePelt(data, lab, w, h, o, weights, painter) {
   const points = gatherPoints(data, lab, w * h, o.alphaThreshold, weights);
   if (!points.n) return;
-  // o.beta is for squared errors of colors times 100
-  const cuts = segment(points, Math.max(0, o.beta) / 1e4);
+  const cuts = segment(points, Math.max(0, o.beta));
 
   const { n, at, pN, pL, pA, pB } = points;
   const out = [0, 0, 0];
@@ -1664,9 +1663,9 @@ const locked = () => $("lockAspect").checked;
 
 /* ---------------- other settings */
 
-/* Quality 0 to 100 is beta 10000 to 0.1, on a log scale. */
-const betaOf = q => Math.pow(10, (100 - q) / 20 - 1);
-const qualityOf = b => Math.min(100, Math.max(0, Math.round(100 - 20 * (Math.log10(b) + 1))));
+/* Quality 0 to 100 is beta 1 to 0.00001, on a log scale. */
+const betaOf = q => Math.pow(10, -q / 20);
+const qualityOf = b => Math.min(100, Math.max(0, Math.round(-20 * Math.log10(b))));
 function beta() {
   const b = parseFloat($("beta").value);
   return b >= 0 ? b : betaOf(+$("quality").value);
