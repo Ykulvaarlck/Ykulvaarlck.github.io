@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "2.3.5";</script>
+<script>var IMG2BRZ_VERSION = "2.3.6";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1158,18 +1158,20 @@ const GAME_VERSION = "CL15526";
 
    The game rounds the position of each character a little, which leaves hairline
    gaps between hyphens that only touch. So they are spaced 95/256 em apart
-   instead of 372/1000, an overlap of 0.24%. In game, 0.11% still had gaps, and
-   more than needed flickers up close. Rows don't need any. */
+   instead of 372/1000, and rows 143/2048 instead of 70/1000. Both overlap by
+   0.24 to 0.26%. In game, 0.11% still had gaps between columns, and more than
+   needed flickers up close. */
 const FONT = "IosevkaTerm";
-const HYPHEN_STEP = 95 / 256;   // em
+const HYPHEN_STEP = 95 / 256, ROW_STEP = 143 / 2048;   // em
 const PIXEL = {
   glyph: HYPHEN,
-  lineHeight: 2 * 743 / 70,
-  widthScale: 0.07 / HYPHEN_STEP,
-  lineOffset: 32 * 0.07 - 40,
+  lineHeight: 2 * 0.743 / ROW_STEP,
+  widthScale: ROW_STEP / HYPHEN_STEP,
+  lineOffset: 32 * ROW_STEP - 40,
   kerning: 32 * (HYPHEN_STEP - 0.5),
-  baseX: 1 - 2 * (0.064 + 0.372 / 2) / HYPHEN_STEP,   // centers the ink
-  baseY: 2 * (735 - 375) / 70,
+  // center the ink
+  baseX: 1 - 2 * (0.064 + 0.372 / 2) / HYPHEN_STEP,
+  baseY: 2 * (0.735 - (0.305 + 0.375) / 2) / ROW_STEP - 1,
 };
 const BIG_PIXEL = {
   glyph: BLOCK,
