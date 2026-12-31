@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "2.2.12";</script>
+<script>var IMG2BRZ_VERSION = "2.2.13";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -151,6 +151,7 @@ input[type=range]::-moz-range-thumb{width:18px; height:24px; border-radius:6px; 
 input[type=range]:hover::-webkit-slider-thumb{background:#7d8fae}
 input[type=range]:disabled{opacity:.5; cursor:default}
 dl.stats{display:grid; grid-template-columns:auto 1fr; gap:4px 14px; margin:0}
+.row + dl.stats{margin-top:8px}
 dl.stats dt{color:var(--boring-fg)}
 dl.stats dd{margin:0; text-align:right; font-variant-numeric:tabular-nums; color:#fff}
 dl.stats .err-good{color:#5fe8c0}
@@ -266,6 +267,12 @@ images, the highest that can be converted">Reset</button>
         <label for="quality">Quality <span class="hint" id="qualityOut">best</span></label>
         <input type="range" id="quality" min="0" max="100" step="1" value="100">
       </div>
+      <dl class="stats">
+        <dt><abbr title="How close it looks to the original with the whole image in view.
+Higher is better, and 6 dB more means half the color error. Both
+images are blurred by 0.1% of the longer side before comparing,
+and flat areas count more.">Visual quality</abbr></dt><dd id="sVisual">-</dd>
+      </dl>
     </div>
 
     <div class="panel">
@@ -312,10 +319,6 @@ images, the highest that can be converted">Reset</button>
         <dt>Resolution</dt><dd id="sRes">-</dd>
         <dt>Dimensions</dt><dd id="sStuds">-</dd>
         <dt>Text bricks</dt><dd id="sBricks">-</dd>
-        <dt><abbr title="How close it looks to the original with the whole image in view.
-Higher is better, and 6 dB more means half the color error. Both
-images are blurred by 0.1% of the longer side before comparing,
-and flat areas count more.">Visual quality</abbr></dt><dd id="sVisual">-</dd>
       </dl>
       <div id="msg"></div>
       <div style="margin-top:12px"><button class="primary" id="save" disabled>Save .brz</button></div>
