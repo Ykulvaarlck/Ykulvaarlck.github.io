@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "2.3.7";</script>
+<script>var IMG2BRZ_VERSION = "2.3.8";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -290,8 +290,8 @@ images, the highest that can be converted">Reset</button>
         <input type="number" id="gAngle" min="0" max="180" step="1" value="45">
       </div>
       <div class="row child graffiti">
-        <label for="gLayer">Priority</label>
-        <input type="number" id="gLayer" min="0" max="255" step="1" value="0">
+        <label for="gLayer">Priority <span class="hint" id="gLayerOut">uses 0 and 1</span></label>
+        <input type="number" id="gLayer" min="0" max="254" step="1" value="0">
       </div>
 
     </div>
@@ -431,7 +431,7 @@ function convert(data, w, h, o, memo) {
     ({ chunks, tags } = encode(read.cells, read.palette, read.rowEnd, w, h, o.limit, o.short, o.glyph));
     if (memo) Object.assign(memo, { key, data, shown, tags, chunks, rmse, maxErr, visual });
   }
-  const text = storable(o, scale);
+  const text = storable(o.material === GRAFFITI ? overlapped(o, GRAFFITI_OVERLAP) : o, scale);
   const placed = placeBricks(chunks, {
     w, h, px,
     baseZ: o.baseZ,
@@ -939,7 +939,7 @@ function placeText(chunks, boxW, boxH, opts) {
     prev = at;
     const row = (at / wide) | 0, col = ((at - row * wide) / perCube) | 0;
     return {
-      chunk,
+      chunk, index: i,
       position: [2 * col + MICRO_HALF, planeY, boxH - 2 * row - MICRO_HALF],
       // from the brick's top left corner to where its text starts
       offset: {
@@ -1112,7 +1112,8 @@ function textComponent(b, o) {
       ScuffWidth: 0,
       GraffitiDepthLimit: o.graffitiDepth,
       GraffitiAngleLimit: o.graffitiAngle,
-      GraffitiLayer: o.graffitiLayer,
+      // neighbors overlap, and the same priority would make them flicker
+      GraffitiLayer: o.graffitiLayer + b.index % 2,
       bEnabled: true,
       Face: b.shape.face,
       bAlignToWedge: false,
@@ -1197,8 +1198,29 @@ function storable(pixel, scale) {
     lineHeight: pixel.lineHeight * grow,
     widthScale: pixel.widthScale / grow,
     lineOffset: (40 + pixel.lineOffset) / grow - 40,
+    kerning: pixel.kerning,
     baseX: pixel.baseX,
     baseY: (pixel.baseY + 1) * grow - 1,      // keeps the ink centered
+  };
+}
+
+/* Makes pixels larger but not further apart, by a fraction of their size.
+
+   Graffiti is blended onto the surface, with edges about one screen pixel soft,
+   so where two characters meet the surface shows through as a thin line. In
+   game, 2% still had lines and 5% didn't. Overlap doesn't flicker here, as the
+   characters of a text are always drawn in the same order. */
+const GRAFFITI = 1;       // the material
+const GRAFFITI_OVERLAP = 0.05;
+function overlapped(pixel, by) {
+  const grow = 1 + by;
+  return {
+    lineHeight: pixel.lineHeight * grow,
+    widthScale: pixel.widthScale,
+    lineOffset: (40 + pixel.lineOffset) / grow - 40,
+    kerning: (16 + pixel.kerning) / grow - 16,
+    baseX: 1 - (1 - pixel.baseX) * grow,      // keeps the ink centered
+    baseY: (pixel.baseY + 1) * grow - 1,
   };
 }
 
@@ -1549,7 +1571,7 @@ function opts() {
     materialSlider: Math.max(1, Math.min(10, +$("slider").value || 10)),
     graffitiDepth: clamp(+$("gDepth").value || 1, 1, 200),
     graffitiAngle: clamp(+$("gAngle").value || 0, 0, 180),
-    graffitiLayer: Math.round(clamp(+$("gLayer").value || 0, 0, 255)),
+    graffitiLayer: priority(),
     showBricks: $("showBricks").checked,
     name: state.name,
   }, pps < BIG_PIXEL_BELOW ? BIG_PIXEL : PIXEL);
@@ -1860,7 +1882,11 @@ const showSlider = () => { showMaterial(); run(); };
 
 /* These ignore the intensity. */
 const FLAT_MATERIALS = [0, 2];   // unlit, plastic
-const GRAFFITI = 1;
+/* Every other text brick gets the next priority up. */
+const priority = () => Math.round(clamp(+$("gLayer").value || 0, 0, 254));
+function showPriority() {
+  $("gLayerOut").textContent = "uses " + priority() + " and " + (priority() + 1);
+}
 function showMaterial() {
   const m = +$("material").value;
   const flat = FLAT_MATERIALS.indexOf(m) >= 0;
@@ -2026,7 +2052,10 @@ wheelable("slider", showSlider, 1);
   $(id).addEventListener("change", run);
 });
 
+$("gLayer").addEventListener("input", showPriority);
+
 showMaterial();
+showPriority();
 showQualityLabel();
 $("ver").textContent = "v" + VERSION;
 setMessage("", "");       // warns right away if the library is missing
