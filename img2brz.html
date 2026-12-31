@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "2.3.1";</script>
+<script>var IMG2BRZ_VERSION = "2.3.2";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1358,6 +1358,8 @@ function loadFile(file) {
     $("stage").classList.add("on");
     state.raster = null; state.memo = {};
     uncolorQuality();
+    $("quality").value = 100;      // the right one depends on the image
+    showQuality();
     state.factor = smallestFactor();
     ({ w: state.resW, h: state.resH } = shrunkBy(state.factor));
     setPps(5);                                        // 1x, as pixels are 2cm
