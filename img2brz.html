@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "2.2.7";</script>
+<script>var IMG2BRZ_VERSION = "2.2.8";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1296,6 +1296,7 @@ function loadFile(file) {
   state.name = named;
   createImageBitmap(file).then(bm => {
     state.bitmap = bm;
+    state.result = null;
     $("fileName").textContent = (file.name || "pasted image") + "  " + bm.width + "x" + bm.height;
     $("drop").style.display = "none";
     $("stage").classList.add("on");
@@ -1319,6 +1320,7 @@ function pick() {
 
 function unload() {
   state.bitmap = null; state.result = null;
+  sizePreview(0, 0);
   state.data = null; state.raster = null; state.memo = {};
   $("stage").classList.remove("on");
   $("drop").style.display = "flex";
@@ -1363,6 +1365,7 @@ function doRun() {
   const token = ++state.runToken;
   if (!heavy) return finish();
   $("busy").hidden = false;
+  if (!state.result) { paint(); showStats(); }    // a new image, so don't leave the old one up
   requestAnimationFrame(() => requestAnimationFrame(() => {
     if (token === state.runToken) finish();       // unless a newer run started
     $("busy").hidden = true;
