@@ -21,20 +21,18 @@
 @font-face{font-family:"Glacial Indifference"; font-weight:700;
   src:url("https://cdn.jsdelivr.net/gh/brickadia-community/heightmap2brz@master/assets/fonts/GlacialIndifferenceBold.ttf") format("truetype")}
 :root{
-  --bg-primary:#1b2f4a; --bg-primary-alt:#182b44; --bg-secondary:#131d30;
+  --bg-primary:#1b2f4a; --bg-secondary:#131d30;
   --bg-secondary-alt:#111a2b; --bg-header:#091021;
-  --text:#cdd8e6; --boring-fg:#a7bbce; --button-fg:#fff; --inverted-fg:#1a2848;
+  --text:#cdd8e6; --boring-fg:#a7bbce;
   --title:#f2f6fc; --outline:#06142b;
   --main:#5da93d; --main-hover:#8dc377; --main-pressed:#41772b;
-  --info:#009bee; --info-hover:#4cb9f3; --info-pressed:#007da7;
-  --error:#e02d2d; --error-hover:#e96c6c; --error-pressed:#9d2020;
-  --warn:#ffa10b; --warn-hover:#ffbd54; --warn-pressed:#b37108;
+  --info:#009bee;
+  --error:#e02d2d; --error-hover:#e96c6c;
+  --warn:#ffa10b;
   --el:#455a7e; --el-hover:#5e7190; --el-pressed:#263f61; --el-header:#162841;
   --r-sm:8px; --r-md:12px; --el-h:32px;
   --font:"Glacial Indifference",system-ui,sans-serif;
-  --mono:ui-monospace,Menlo,Consolas,monospace;
-  /* names the page's markup and scripts still refer to */
-  --accent:var(--info); --muted:var(--boring-fg); --line:var(--el); --line2:var(--el-header);
+  --muted:var(--boring-fg);
 }
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
@@ -106,14 +104,14 @@ canvas{display:block; image-rendering:pixelated; margin:0 auto}
 #stage{container-type:inline-size}
 @container (min-width:600px){ #orig{margin-left:auto} }
 /* buttons: neutral blue-gray by default, green for the main action */
-button,.filebtn{
+button{
   font-family:var(--font); font-size:15px; font-weight:700; text-transform:uppercase; letter-spacing:.03em;
   height:var(--el-h); padding:0 14px; border:0; border-radius:var(--r-sm);
   background:var(--el); color:var(--boring-fg); cursor:pointer; user-select:none;
 }
-button:hover,.filebtn:hover{background:var(--el-hover); color:#fff}
-button:active,.filebtn:active{background:var(--el-pressed); padding-top:3px}
-button:focus-visible,.filebtn:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--info); outline-offset:2px}
+button:hover{background:var(--el-hover); color:#fff}
+button:active{background:var(--el-pressed); padding-top:3px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--info); outline-offset:2px}
 button.primary{background:var(--main); color:#fff; border-radius:16px; height:40px; font-size:20px; width:100%}
 button.primary:hover{background:var(--main-hover)}
 button.primary:active{background:var(--main-pressed)}
@@ -158,7 +156,6 @@ dl.stats dd{margin:0; text-align:right; font-variant-numeric:tabular-nums; color
 dl.stats .err-good{color:#5fe8c0}
 dl.stats .err-warn{color:var(--warn)}
 dl.stats .err-bad{color:#ff5252}
-dl.stats > dt:nth-of-type(even), dl.stats > dt:nth-of-type(even) + dd{background:transparent}
 .note{border-left:4px solid var(--info); background:var(--bg-secondary-alt); border-radius:0 var(--r-sm) var(--r-sm) 0; padding:8px 12px; margin-top:10px; font-size:14px}
 .note.warn{border-color:var(--warn)}
 .note.bad{border-color:var(--error)}
@@ -325,7 +322,7 @@ and flat areas count more.">Visual quality</abbr></dt><dd id="sVisual">-</dd>
         <dt>Bytes</dt><dd id="sChars">-</dd>
         <dt><abbr title="How many times the color changes. Each one costs
 16 bytes, or 13 with short color tags.">Color tags</abbr></dt><dd id="sTags">-</dd>
-        <dt><abbr title="Euclidean distance in OKLab, times 100">Color error</abbr> (<abbr title="RMS (root mean square), with flat areas counting more">avg</abbr> / max)</dt><dd id="sErr"><span id="sAvg">-</span><span id="sMax"></span></dd>
+        <dt><abbr title="Euclidean distance in OKLab, times 100">Color error</abbr> (<abbr title="RMS (root mean square), with flat areas counting more">avg</abbr> / max)</dt><dd><span id="sAvg">-</span><span id="sMax"></span></dd>
       </dl>
       <div id="msg"></div>
       <div style="margin-top:12px"><button class="primary" id="save" disabled>Save .brz</button></div>
@@ -1528,10 +1525,8 @@ function save() {
   }
 }
 
-function writer() {
-  const B = window.BRS || {};
-  return (B.brdb && B.brdb.writeBrzLegacy) || B.writeBrzLegacy || null;
-}
+/* Missing if the script was blocked or the connection failed. */
+const writer = () => window.BRS?.brdb?.writeBrzLegacy;
 
 
 /* ---------------- size and resolution */
@@ -1871,8 +1866,6 @@ wheelable("slider", showSlider, 1);
 showMaterial();
 showQualityLabel();
 $("ver").textContent = "v" + VERSION;
-
-window.addEventListener("load", () => setMessage("", ""));
 </script>
 </body>
 </html>
