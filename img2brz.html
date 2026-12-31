@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "2.3.9";</script>
+<script>var IMG2BRZ_VERSION = "2.3.10";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1676,21 +1676,51 @@ function setMessage(text, kind) {
 
 /* ---------------- saving it */
 
-function save() {
+async function save() {
   const write = writer();
   if (!write) { setMessage(NO_WRITER, "bad"); return; }
-  const r = state.result;
+  const r = state.result, name = state.name;     // may change while loading
   if (!r) return;
   try {
-    const bytes = write(r.save, r.write);
+    const compress = await loadZstd().catch(e => console.warn("Saving uncompressed:", e));
+    const bytes = write(r.save, compress ? Object.assign({ compress }, r.write) : r.write);
     const url = URL.createObjectURL(new Blob([bytes], { type: "application/octet-stream" }));
     const a = document.createElement("a");
-    a.href = url; a.download = state.name + ".brz";
+    a.href = url; a.download = name + ".brz";
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   } catch (err) {
     setMessage("Writing the save failed: " + err.message, "bad");
   }
+}
+
+/* Zstd, which the game uses in its own files, but browsers don't offer. Only
+   loaded on the first save. Files are valid without it, just much larger.
+
+   This is the plain Emscripten module inside the package, as the package's own
+   entry point needs a bundler. */
+const ZSTD = "https://cdn.jsdelivr.net/npm/@bokuweb/zstd-wasm@0.0.28/dist/web/";
+const ZSTD_LEVEL = 3;     // higher ones are much slower, and not much smaller
+let zstd = null;
+function loadZstd() {
+  return zstd ??= startZstd().catch(e => { zstd = null; throw e; });    // retry next time
+}
+async function startZstd() {
+  const [module, wasm] = await Promise.all([import(ZSTD + "zstd.js"), fetch(ZSTD + "zstd.wasm")]);
+  if (!wasm.ok) throw new Error("zstd.wasm: " + wasm.status);
+  const z = await module.default({ wasmBinary: await wasm.arrayBuffer() });
+  return data => {
+    const room = z._ZSTD_compressBound(data.length);
+    const from = z._malloc(data.length), to = z._malloc(room);
+    try {
+      if (!from || !to) return null;      // null stores it uncompressed
+      z.HEAPU8.set(data, from);
+      const size = z._ZSTD_compress(to, room, from, data.length, ZSTD_LEVEL);
+      return z._ZSTD_isError(size) ? null : z.HEAPU8.slice(to, to + size);
+    } finally {
+      z._free(from); z._free(to);
+    }
+  };
 }
 
 /* Missing if the script was blocked or the connection failed. */
