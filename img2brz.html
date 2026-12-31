@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "2.1.5";</script>
+<script>var IMG2BRZ_VERSION = "2.2.0";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -155,8 +155,9 @@ input[type=range]:disabled{opacity:.5; cursor:default}
 dl.stats{display:grid; grid-template-columns:auto 1fr; gap:4px 14px; margin:0}
 dl.stats dt{color:var(--boring-fg)}
 dl.stats dd{margin:0; text-align:right; font-variant-numeric:tabular-nums; color:#fff}
-.err-warn{color:var(--warn)}
-.err-bad{color:#ff5252}
+dl.stats .err-good{color:#5fe8c0}
+dl.stats .err-warn{color:var(--warn)}
+dl.stats .err-bad{color:#ff5252}
 dl.stats > dt:nth-of-type(even), dl.stats > dt:nth-of-type(even) + dd{background:transparent}
 .note{border-left:4px solid var(--info); background:var(--bg-secondary-alt); border-radius:0 var(--r-sm) var(--r-sm) 0; padding:8px 12px; margin-top:10px; font-size:14px}
 .note.warn{border-color:var(--warn)}
@@ -289,8 +290,8 @@ kbd{font-family:var(--font); background:var(--el); color:#fff; border-radius:4px
         </select>
       </div>
       <div class="row" id="rowSlider">
-        <label for="slider">Material intensity <span class="hint" id="sliderOut">1</span></label>
-        <input type="range" id="slider" min="1" max="10" step="1" value="1">
+        <label for="slider">Material intensity <span class="hint" id="sliderOut">10</span></label>
+        <input type="range" id="slider" min="1" max="10" step="1" value="10">
       </div>
       <div class="row child graffiti">
         <label for="gDepth">Depth limit <span class="hint">cm</span></label>
@@ -313,6 +314,9 @@ kbd{font-family:var(--font); background:var(--el); color:#fff; border-radius:4px
         <dt>Resolution</dt><dd id="sRes">-</dd>
         <dt>Dimensions</dt><dd id="sStuds">-</dd>
         <dt>Text bricks</dt><dd id="sBricks">-</dd>
+        <dt><abbr title="How different it looks with the whole image in view. Lower is
+better. It's the color error after blurring both images by
+0.1% of the longer side, with flat areas counting more.">Visual quality</abbr></dt><dd id="sVisual">-</dd>
       </dl>
       <hr class="split">
       <dl class="stats">
@@ -414,14 +418,14 @@ function convert(data, w, h, o, memo) {
   const scale = px / 2;                      // PIXEL and BIG_PIXEL are for 2cm
 
   const key = pixelKey(w, h, o);
-  let shown, tags, chunks, rmse, maxErr;
+  let shown, tags, chunks, rmse, maxErr, visual;
   if (memo && memo.key === key && memo.data === data) {
-    ({ shown, tags, chunks, rmse, maxErr } = memo);
+    ({ shown, tags, chunks, rmse, maxErr, visual } = memo);
   } else {
     const read = readCells(data, w, h, o);
-    ({ shown, rmse, maxErr } = read);
+    ({ shown, rmse, maxErr, visual } = read);
     ({ chunks, tags } = encode(read.cells, read.palette, read.rowEnd, w, h, o.limit, o.short, o.glyph));
-    if (memo) Object.assign(memo, { key, data, shown, tags, chunks, rmse, maxErr });
+    if (memo) Object.assign(memo, { key, data, shown, tags, chunks, rmse, maxErr, visual });
   }
   const placed = placeBricks(chunks, {
     w, h, px,
@@ -431,7 +435,7 @@ function convert(data, w, h, o, memo) {
     planeY: 0,
   });
   const { save, write } = buildSave(placed, Object.assign({ scale }, o));
-  return { chunks, outside: placed.outside, shown, tags, rmse, maxErr, save, write };
+  return { chunks, outside: placed.outside, shown, tags, rmse, maxErr, visual, save, write };
 }
 
 /* Identifies the result of the pixel stages. Every setting they read has to be
@@ -469,7 +473,8 @@ function readCells(data, w, h, o) {
   // different strengths
   const pull = o.flat === 1 ? weights : weights.map(v => Math.pow(v, o.flat));
   mergePelt(data, lab, w, h, o, pull, painter);
-  return Object.assign({ cells, palette, rowEnd, shown }, painter.stats());
+  const visual = visualError(data, shown, w, h, weights);
+  return Object.assign({ cells, palette, rowEnd, shown, visual }, painter.stats());
 }
 
 /* Paints runs into cells, palette and shown, and adds up the color error. */
@@ -497,6 +502,83 @@ function makePainter(data, lab, alphaThreshold, short, weights, cells, palette, 
       return { rmse: Math.sqrt(sumSq / (seen || 1)) * 100, maxErr: Math.sqrt(worst) * 100 };
     },
   };
+}
+
+/* The color error as seen with the whole image in view, where single pixels of a
+   large image blend together. So both images are blurred first, by a fixed part
+   of the longer side, and the results are comparable between resolutions. */
+const EYE_BLUR = 0.001;
+const originals = new WeakMap();    // the original only has to be blurred once
+function visualError(data, shown, w, h, weights) {
+  const sigma = EYE_BLUR * Math.max(w, h);
+  const solid = i => shown[i * 4 + 3] > 0;
+  let count = 0;
+  for (let i = 0; i < w * h; i++) if (solid(i)) count++;
+  let had = originals.get(data);
+  if (!had || had.w !== w || had.count !== count) {
+    had = { w, count, view: blurredLab(data, solid, w, h, sigma, weights) };
+    originals.set(data, had);
+  }
+  const a = had.view, b = blurredLab(shown, solid, w, h, sigma, weights);
+  let sum = 0, total = 0;
+  for (let i = 0; i < a.weight.length; i++) {
+    const k = a.weight[i];
+    if (!k) continue;
+    sum += k * ((a.lab[i * 3] - b.lab[i * 3]) ** 2 +
+                (a.lab[i * 3 + 1] - b.lab[i * 3 + 1]) ** 2 +
+                (a.lab[i * 3 + 2] - b.lab[i * 3 + 2]) ** 2);
+    total += k;
+  }
+  return Math.sqrt(sum / (total || 1)) * 100;
+}
+
+/* Blurs in linear light, as eyes do, and returns OKLab. Large images are shrunk
+   first, which is part of the blur and much faster. Transparent pixels don't
+   bleed into the rest: channel 3 is how much of each spot is solid, and the
+   colors are divided by it. */
+function blurredLab(rgba, solid, w, h, sigma, weights) {
+  const f = Math.max(1, Math.round(sigma));
+  const sw = Math.ceil(w / f), sh = Math.ceil(h / f);
+  const px = new Float32Array(sw * sh * 4), weight = new Float32Array(sw * sh);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x;
+    if (!solid(i)) continue;
+    const t = ((y / f) | 0) * sw + ((x / f) | 0);
+    px[t * 4] += SRGB_LIN[rgba[i * 4]];
+    px[t * 4 + 1] += SRGB_LIN[rgba[i * 4 + 1]];
+    px[t * 4 + 2] += SRGB_LIN[rgba[i * 4 + 2]];
+    px[t * 4 + 3]++;
+    weight[t] += weights[i];
+  }
+  // averaging f pixels has already blurred by some of sigma
+  const rest = Math.sqrt(Math.max(0, sigma * sigma - (f * f - 1) / 12)) / f;
+  const across = gaussian(px, sw, sh, rest, 1, sw);
+  const both = gaussian(across, sh, sw, rest, sw, 1);
+  const lab = new Float32Array(sw * sh * 3), one = [0, 0, 0];
+  for (let i = 0; i < sw * sh; i++) {
+    if (!weight[i]) continue;
+    const m = both[i * 4 + 3];
+    linearToLab(both[i * 4] / m, both[i * 4 + 1] / m, both[i * 4 + 2] / m, one);
+    lab[i * 3] = one[0]; lab[i * 3 + 1] = one[1]; lab[i * 3 + 2] = one[2];
+  }
+  return { lab, weight };
+}
+
+/* Blurs `lines` lines of `len` pixels, which are `step` apart along a line. */
+function gaussian(px, len, lines, sigma, step, lineStep) {
+  const reach = Math.ceil(sigma * 3), kernel = [];
+  for (let d = -reach; d <= reach; d++) kernel.push(sigma ? Math.exp(-d * d / (2 * sigma * sigma)) : 1);
+  const out = new Float32Array(px.length);
+  for (let l = 0; l < lines; l++) for (let p = 0; p < len; p++) {
+    const to = (l * lineStep + p * step) * 4;
+    let r = 0, g = 0, b = 0, m = 0;
+    for (let d = Math.max(-reach, -p); d <= reach && p + d < len; d++) {
+      const from = to + d * step * 4, k = kernel[d + reach];
+      r += k * px[from]; g += k * px[from + 1]; b += k * px[from + 2]; m += k * px[from + 3];
+    }
+    out[to] = r; out[to + 1] = g; out[to + 2] = b; out[to + 3] = m;
+  }
+  return out;
 }
 
 /* How much each pixel's color error counts: more in flat areas, less in busy
@@ -1108,7 +1190,9 @@ for (let i = 0; i < 256; i++) {
   SRGB_LIN[i] = c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
 }
 function oklab(r, g, b, o) {
-  const R = SRGB_LIN[r], G = SRGB_LIN[g], B = SRGB_LIN[b];
+  return linearToLab(SRGB_LIN[r], SRGB_LIN[g], SRGB_LIN[b], o);
+}
+function linearToLab(R, G, B, o) {
   const l = Math.cbrt(0.4122214708 * R + 0.5363325363 * G + 0.0514459929 * B);
   const m = Math.cbrt(0.2119034982 * R + 0.6806995451 * G + 0.1073969566 * B);
   const s = Math.cbrt(0.0883024619 * R + 0.2817188376 * G + 0.6299787005 * B);
@@ -1335,7 +1419,7 @@ function opts() {
     // a sticker is drawn at the back of the bricks
     baseZ: (+$("baseZ").value || 0) - ($("sticker").checked ? 2 * MICRO_HALF : 0),
     material: +$("material").value,
-    materialSlider: Math.max(1, Math.min(10, +$("slider").value || 1)),
+    materialSlider: Math.max(1, Math.min(10, +$("slider").value || 10)),
     graffitiDepth: clamp(+$("gDepth").value || 1, 1, 200),
     graffitiAngle: clamp(+$("gAngle").value || 0, 0, 180),
     graffitiLayer: Math.round(clamp(+$("gLayer").value || 0, 0, 255)),
@@ -1391,20 +1475,21 @@ function showStats() {
     $("save").disabled = true; return; }
   const total = r.chunks.reduce((a, c) => a + c.len, 0);
   $("sBricks").textContent = r.chunks.length.toLocaleString();
+  $("sVisual").textContent = r.visual.toFixed(2);
+  $("sVisual").className = r.visual >= VISUAL_BAD ? "err-bad" : r.visual >= VISUAL_WARN ? "err-warn" : "err-good";
   $("sChars").textContent = total.toLocaleString();
   $("sTags").textContent = r.tags.toLocaleString();
   $("sAvg").textContent = r.rmse.toFixed(2);
-  $("sAvg").className = r.rmse >= ERR_BAD ? "err-bad" : r.rmse >= ERR_WARN ? "err-warn" : "";
   $("sMax").textContent = " / " + r.maxErr.toFixed(2);
   $("save").disabled = false;
 }
 
-/* Limits for the average color error, chosen by eye: streaks start to show
-   around the first, and are obvious by the second. */
-const ERR_WARN = 0.6, ERR_BAD = 1.5;
+/* Limits for the visual quality, chosen by eye: streaks start to show around the
+   first, and are obvious by the second. */
+const VISUAL_WARN = 1, VISUAL_BAD = 3;
 function clearError() {
-  $("sAvg").textContent = "-";
-  $("sAvg").className = $("sMax").textContent = "";
+  $("sAvg").textContent = $("sVisual").textContent = "-";
+  $("sMax").textContent = $("sVisual").className = "";
 }
 
 function fmt(v) { return (Math.round(v * 100) / 100).toString(); }
