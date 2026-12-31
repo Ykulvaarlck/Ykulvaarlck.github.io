@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "2.2.10";</script>
+<script>var IMG2BRZ_VERSION = "2.2.11";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1531,9 +1531,11 @@ function clearError() {
 
 function fmt(v) { return (Math.round(v * 100) / 100).toString(); }
 
+const NO_WRITER = "The library that writes .brz files didn't load, so saving won't work. " +
+                  "Check your connection, then reload the page.";
 function setMessage(text, kind) {
   if (!text && !writer()) {      // always warn when saving can't work
-    text = "brs-js did not load from the CDN, so saving will not work. Reload with a connection.";
+    text = NO_WRITER;
     kind = "bad";
   }
   const box = $("msg");
@@ -1548,7 +1550,7 @@ function setMessage(text, kind) {
 
 function save() {
   const write = writer();
-  if (!write) { setMessage("The library that writes .brz files didn't load. Check your connection, then reload the page.", "bad"); return; }
+  if (!write) { setMessage(NO_WRITER, "bad"); return; }
   const r = state.result;
   if (!r) return;
   try {
@@ -1904,6 +1906,7 @@ wheelable("slider", showSlider, 1);
 showMaterial();
 showQualityLabel();
 $("ver").textContent = "v" + VERSION;
+setMessage("", "");       // warns right away if the library is missing
 </script>
 </body>
 </html>
