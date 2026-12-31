@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "2.2.0";</script>
+<script>var IMG2BRZ_VERSION = "2.2.1";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -314,9 +314,10 @@ kbd{font-family:var(--font); background:var(--el); color:#fff; border-radius:4px
         <dt>Resolution</dt><dd id="sRes">-</dd>
         <dt>Dimensions</dt><dd id="sStuds">-</dd>
         <dt>Text bricks</dt><dd id="sBricks">-</dd>
-        <dt><abbr title="How different it looks with the whole image in view. Lower is
-better. It's the color error after blurring both images by
-0.1% of the longer side, with flat areas counting more.">Visual quality</abbr></dt><dd id="sVisual">-</dd>
+        <dt><abbr title="How close it looks to the original with the whole image in view.
+Higher is better, and 6 dB more means half the color error. Both
+images are blurred by 0.1% of the longer side before comparing,
+and flat areas count more.">Visual quality</abbr></dt><dd id="sVisual">-</dd>
       </dl>
       <hr class="split">
       <dl class="stats">
@@ -473,7 +474,7 @@ function readCells(data, w, h, o) {
   // different strengths
   const pull = o.flat === 1 ? weights : weights.map(v => Math.pow(v, o.flat));
   mergePelt(data, lab, w, h, o, pull, painter);
-  const visual = visualError(data, shown, w, h, weights);
+  const visual = visualQuality(data, shown, w, h, weights);
   return Object.assign({ cells, palette, rowEnd, shown, visual }, painter.stats());
 }
 
@@ -504,12 +505,13 @@ function makePainter(data, lab, alphaThreshold, short, weights, cells, palette, 
   };
 }
 
-/* The color error as seen with the whole image in view, where single pixels of a
-   large image blend together. So both images are blurred first, by a fixed part
-   of the longer side, and the results are comparable between resolutions. */
+/* How close the result looks with the whole image in view, in dB. Single pixels
+   of a large image blend together at that distance, so both images are blurred
+   first, by a fixed part of the longer side. That makes the results comparable
+   between resolutions. */
 const EYE_BLUR = 0.001;
 const originals = new WeakMap();    // the original only has to be blurred once
-function visualError(data, shown, w, h, weights) {
+function visualQuality(data, shown, w, h, weights) {
   const sigma = EYE_BLUR * Math.max(w, h);
   const solid = i => shown[i * 4 + 3] > 0;
   let count = 0;
@@ -529,7 +531,8 @@ function visualError(data, shown, w, h, weights) {
                 (a.lab[i * 3 + 2] - b.lab[i * 3 + 2]) ** 2);
     total += k;
   }
-  return Math.sqrt(sum / (total || 1)) * 100;
+  // 0 dB is an error of 1, the distance from black to white
+  return sum ? -10 * Math.log10(sum / total) : Infinity;   // of the squared error
 }
 
 /* Blurs in linear light, as eyes do, and returns OKLab. Large images are shrunk
@@ -1475,8 +1478,8 @@ function showStats() {
     $("save").disabled = true; return; }
   const total = r.chunks.reduce((a, c) => a + c.len, 0);
   $("sBricks").textContent = r.chunks.length.toLocaleString();
-  $("sVisual").textContent = r.visual.toFixed(2);
-  $("sVisual").className = r.visual >= VISUAL_BAD ? "err-bad" : r.visual >= VISUAL_WARN ? "err-warn" : "err-good";
+  $("sVisual").textContent = r.visual === Infinity ? "perfect" : r.visual.toFixed(1) + " dB";
+  $("sVisual").className = r.visual <= VISUAL_BAD ? "err-bad" : r.visual <= VISUAL_WARN ? "err-warn" : "err-good";
   $("sChars").textContent = total.toLocaleString();
   $("sTags").textContent = r.tags.toLocaleString();
   $("sAvg").textContent = r.rmse.toFixed(2);
@@ -1484,9 +1487,9 @@ function showStats() {
   $("save").disabled = false;
 }
 
-/* Limits for the visual quality, chosen by eye: streaks start to show around the
-   first, and are obvious by the second. */
-const VISUAL_WARN = 1, VISUAL_BAD = 3;
+/* Limits for the visual quality in dB, chosen by eye: streaks start to show
+   around the first, and are obvious by the second. */
+const VISUAL_WARN = 40, VISUAL_BAD = 30;
 function clearError() {
   $("sAvg").textContent = $("sVisual").textContent = "-";
   $("sMax").textContent = $("sVisual").className = "";
