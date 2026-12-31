@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "2.3.2";</script>
+<script>var IMG2BRZ_VERSION = "2.3.3";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1818,7 +1818,7 @@ function showQualityLabel() {
 function showAlpha() {
   $("alpha").disabled = state.opaque;
   $("rowAlpha").style.opacity = state.opaque ? 0.4 : 1;
-  $("alphaOut").textContent = state.opaque ? "no transparency" : $("alpha").value;
+  $("alphaOut").textContent = state.opaque ? "image is opaque" : $("alpha").value;
 }
 function isOpaque(data) {
   for (let i = 3; i < data.length; i += 4) if (data[i] < 255) return false;
