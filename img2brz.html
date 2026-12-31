@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "2.2.14";</script>
+<script>var IMG2BRZ_VERSION = "2.2.15";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1836,7 +1836,11 @@ function wheelable(id, after, grain, fine) {
     el.value = next;
     after();
   };
-  el.addEventListener("wheel", e => { e.preventDefault(); move(e.deltaY < 0, e); }, { passive: false });
+  el.addEventListener("wheel", e => {
+    if (el.disabled) return;      // disabled sliders still get wheel events
+    e.preventDefault();
+    move(e.deltaY < 0, e);
+  }, { passive: false });
   el.addEventListener("keydown", e => {
     // the browser handles arrows without ctrl
     if (!fine || !(e.ctrlKey || e.metaKey)) return;
