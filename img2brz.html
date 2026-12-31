@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "2.3.8";</script>
+<script>var IMG2BRZ_VERSION = "2.3.9";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -56,7 +56,9 @@ main{display:grid; grid-template-columns:400px minmax(0,1fr); gap:16px; padding:
   #left{display:contents}
   #work{order:1} #settings{order:2} .notes{order:3}
 }
-.panel{background:var(--bg-primary); border-radius:var(--r-md); padding:0 14px 14px; overflow:hidden}
+.panel{background:var(--bg-primary); border-radius:var(--r-md); padding:0 14px 14px}
+.panel h2, .panel summary{border-radius:var(--r-md) var(--r-md) 0 0}
+.panel details:not([open]) > summary{border-radius:var(--r-md)}
 .panel + .panel{margin-top:16px}
 #left > .panel{margin-top:0}
 /* what matters on the left, the technical numbers on the right; stacked with
@@ -168,7 +170,17 @@ hr.split{border:0; border-top:2px solid var(--el-header); margin:12px 0 8px}
 .notes code{background:var(--bg-secondary); border-radius:4px; padding:1px 5px; font-size:13px}
 .notes p{margin:0 0 10px; max-width:78ch; color:var(--text); font-weight:400; font-size:15px; line-height:1.45}
 .notes p:last-child{margin-bottom:0}
-abbr{text-decoration:underline dotted; text-underline-offset:3px; cursor:help}
+abbr{text-decoration:underline dotted; text-underline-offset:3px; cursor:help; outline:0}
+/* tooltips, below the label. tabindex on the abbr makes them open on tap too */
+.row label, dl.stats dt, .notes abbr{position:relative}
+abbr[data-tip]:hover::after, abbr[data-tip]:focus::after{
+  content:attr(data-tip); position:absolute; left:0; top:calc(100% + 6px); z-index:10;
+  box-sizing:border-box; width:max-content; max-width:300px; padding:8px 12px;
+  background:var(--bg-secondary-alt); border:1px solid var(--el-pressed); border-radius:var(--r-sm);
+  box-shadow:0 4px 12px #0008; color:var(--text); font-size:14px; font-weight:700; line-height:1.35;
+  text-align:left; white-space:normal; pointer-events:none}
+/* these are at the bottom of the page, so open upwards */
+details dl.stats abbr[data-tip]::after{top:auto; bottom:calc(100% + 6px)}
 kbd{font-family:var(--font); background:var(--el); color:#fff; border-radius:4px; padding:0 5px}
 </style>
 </head>
@@ -217,7 +229,7 @@ kbd{font-family:var(--font); background:var(--el); color:#fff; border-radius:4px
     <p>Bigger pictures don't need more bricks, but higher resolutions and more colors do. Lowering the quality merges similar colors, mostly where you won't notice. Raising the downsample factor lowers the resolution.</p>
 
     <h3>Details</h3>
-    <p>A text component holds 32 KiB, so the image is split over as many as it needs. Every change of color costs a <code>&lt;color="RRGGBB"&gt;</code> tag, and the best places to change color are picked using the <a href="https://arxiv.org/abs/1101.1438" target="_blank" rel="noopener"><abbr title="Pruned Exact Linear Time">PELT</abbr> algorithm</a>. Differences in flat areas count more, since that's where you'd see them.</p>
+    <p>A text component holds 32 KiB, so the image is split over as many as it needs. Every change of color costs a <code>&lt;color="RRGGBB"&gt;</code> tag, and the best places to change color are picked using the <a href="https://arxiv.org/abs/1101.1438" target="_blank" rel="noopener"><abbr tabindex="0" data-tip="Pruned Exact Linear Time">PELT</abbr> algorithm</a>. Differences in flat areas count more, since that's where you'd see them.</p>
     <p>Bricks are placed on a 2cm grid, so if the size isn't a multiple of that, the image sticks out slightly at the bottom and/or right.</p>
     </details>
   </div>
@@ -303,10 +315,7 @@ images, the highest that can be converted">Reset</button>
         <input type="range" id="quality" min="0" max="100" step="1" value="100">
       </div>
       <dl class="stats">
-        <dt><abbr title="How close it looks to the original with the whole image in view.
-Higher is better, and 6 dB more means half the color error. Both
-images are blurred by 0.1% of the longer side before comparing,
-and flat areas count more.">Visual quality</abbr></dt><dd id="sVisual">-</dd>
+        <dt><abbr tabindex="0" data-tip="How close it looks to the original with the whole image in view. Higher is better, and 6 dB more means half the color error. Both images are blurred by 0.1% of the longer side before comparing, and flat areas count more.">Visual quality</abbr></dt><dd id="sVisual">-</dd>
       </dl>
       <div class="row" id="rowAlpha">
         <label for="alpha">Alpha cutoff <span class="hint" id="alphaOut">128</span></label>
@@ -339,12 +348,11 @@ and flat areas count more.">Visual quality</abbr></dt><dd id="sVisual">-</dd>
 
         <hr class="split">
         <div class="row">
-          <label for="flat"><abbr title="0 counts every pixel the same.
-Higher protects flat areas more, and gives up busy ones sooner.">Flatness weighting</abbr> <span class="hint">0 is off, 1 is normal</span></label>
+          <label for="flat"><abbr tabindex="0" data-tip="0 counts every pixel the same. Higher protects flat areas more, and gives up busy ones sooner.">Flatness weighting</abbr> <span class="hint">0 is off, 1 is normal</span></label>
           <input type="number" id="flat" min="0" max="4" step="0.1" value="1">
         </div>
         <div class="row">
-          <label for="beta"><abbr title="PELT's beta parameter. Higher merges more.">Color tag penalty</abbr> <span class="hint">set by quality</span></label>
+          <label for="beta"><abbr tabindex="0" data-tip="PELT's beta parameter. Higher merges more.">Color tag penalty</abbr> <span class="hint">set by quality</span></label>
           <input type="number" id="beta" min="0" step="any" value="0.00001">
         </div>
 
@@ -361,9 +369,8 @@ Higher protects flat areas more, and gives up busy ones sooner.">Flatness weight
         <hr class="split">
         <dl class="stats">
           <dt>Bytes</dt><dd id="sChars">-</dd>
-          <dt><abbr title="How many times the color changes. Each one costs
-16 bytes, or 13 with short color tags.">Color tags</abbr></dt><dd id="sTags">-</dd>
-          <dt><abbr title="Euclidean distance in OKLab, times 100">Color error</abbr> (<abbr title="RMS (root mean square), with flat areas counting more">avg</abbr> / max)</dt><dd><span id="sAvg">-</span><span id="sMax"></span></dd>
+          <dt><abbr tabindex="0" data-tip="How many times the color changes. Each one costs 16 bytes, or 13 with short color tags.">Color tags</abbr></dt><dd id="sTags">-</dd>
+          <dt><abbr tabindex="0" data-tip="Euclidean distance in OKLab, times 100">Color error</abbr> (<abbr tabindex="0" data-tip="RMS (root mean square), with flat areas counting more">avg</abbr> / max)</dt><dd><span id="sAvg">-</span><span id="sMax"></span></dd>
         </dl>
       </details>
     </div>
