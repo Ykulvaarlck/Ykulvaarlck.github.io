@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "2.3.6";</script>
+<script>var IMG2BRZ_VERSION = "2.3.7";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -431,14 +431,15 @@ function convert(data, w, h, o, memo) {
     ({ chunks, tags } = encode(read.cells, read.palette, read.rowEnd, w, h, o.limit, o.short, o.glyph));
     if (memo) Object.assign(memo, { key, data, shown, tags, chunks, rmse, maxErr, visual });
   }
+  const text = storable(o, scale);
   const placed = placeBricks(chunks, {
     w, h, px,
     baseZ: o.baseZ,
-    baseX: o.baseX * scale,   // these scale with the text
-    baseY: o.baseY * scale,
+    baseX: text.baseX * scale,   // these scale with the text
+    baseY: text.baseY * scale,
     planeY: 0,
   });
-  const { save, write } = buildSave(placed, Object.assign({ scale }, o));
+  const { save, write } = buildSave(placed, Object.assign({ scale }, o, text));
   return { chunks, outside: placed.outside, shown, tags, rmse, maxErr, visual, save, write };
 }
 
@@ -1183,6 +1184,23 @@ const BIG_PIXEL = {
   baseY: 2 * (735 - 965) / 1250,
 };
 const BIG_PIXEL_BELOW = 1;      // pixels per stud
+
+/* The game stores the em size (LineHeight / 0.743) as a 16-bit float. Rounding
+   it adds up over the rows, so a component's text would end slightly too high or
+   too low, leaving a gap at the next one. This rounds it up beforehand, and
+   changes the other values so that rows and columns stay where they were. */
+function storable(pixel, scale) {
+  const em = pixel.lineHeight * scale / 0.743;
+  const step = 2 ** (Math.floor(Math.log2(em)) - 10);
+  const grow = Math.ceil(em / step - 1e-6) * step / em;     // under 1.001
+  return {
+    lineHeight: pixel.lineHeight * grow,
+    widthScale: pixel.widthScale / grow,
+    lineOffset: (40 + pixel.lineOffset) / grow - 40,
+    baseX: pixel.baseX,
+    baseY: (pixel.baseY + 1) * grow - 1,      // keeps the ink centered
+  };
+}
 
 /* The prefab's bounds, which cover the bricks but not the text, as in game.
 
