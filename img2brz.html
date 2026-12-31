@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "2.4.0";</script>
+<script>var IMG2BRZ_VERSION = "2.4.1";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -911,7 +911,14 @@ function placeBricks(chunks, opts) {
      move everything up. */
   const all = [...textBricks, ...fillerBricks, ...padding];
   const lift = Math.max(0, ...textBricks.map(b => MICRO_HALF - b.position[2]));
-  for (const b of all) b.position[2] += lift;
+
+  /* Until here X goes right, Y towards the viewer and Z up. Turn it all so that
+     the picture faces +X, which is forward in game. */
+  for (const b of all) {
+    const [right, near, up] = b.position;
+    b.position = [near, boxW - right, up + lift];
+  }
+  for (const b of padding) b.size = [b.size[1], b.size[0], b.size[2]];
 
   return { textBricks, fillerBricks, padding, outside };
 }
@@ -1023,14 +1030,14 @@ function padBox(textBricks, boxW, boxH, planeY) {
    turned so that its text has the same position and direction as a micro's.
    The last two need their text rotated by 180 degrees for that. The two with
    `front` make up the front face of the cube. */
-const MICRO = { asset: 0, direction: 4, rotation: 3, face: 1, turn: 0 };
+const MICRO = { asset: 0, direction: 4, rotation: 2, face: 1, turn: 0 };
 const WEDGES = [
-  { asset: 1, direction: 4, rotation: 1, face: 0, turn: 0 },
-  { asset: 1, direction: 2, rotation: 0, face: 4, turn: 0 },
-  { asset: 1, direction: 3, rotation: 2, face: 5, turn: 0, front: true },
-  { asset: 2, direction: 4, rotation: 3, face: 1, turn: 0, front: true },
-  { asset: 1, direction: 5, rotation: 3, face: 1, turn: 180 },
-  { asset: 2, direction: 2, rotation: 2, face: 4, turn: 180 },
+  { asset: 1, direction: 4, rotation: 0, face: 0, turn: 0 },
+  { asset: 1, direction: 0, rotation: 0, face: 4, turn: 0 },
+  { asset: 1, direction: 1, rotation: 2, face: 5, turn: 0, front: true },
+  { asset: 2, direction: 4, rotation: 2, face: 1, turn: 0, front: true },
+  { asset: 1, direction: 5, rotation: 0, face: 1, turn: 180 },
+  { asset: 2, direction: 0, rotation: 2, face: 4, turn: 180 },
 ];
 
 function trim(v) { return Math.round(v * 1e6) / 1e6; }   // removes float noise
