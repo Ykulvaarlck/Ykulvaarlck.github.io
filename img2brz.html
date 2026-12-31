@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "2.2.8";</script>
+<script>var IMG2BRZ_VERSION = "2.2.9";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -506,8 +506,13 @@ function makePainter(data, lab, alphaThreshold, short, weights, cells, palette, 
 /* How close the result looks with the whole image in view, in dB. Single pixels
    of a large image blend together at that distance, so both images are blurred
    first, by a fixed part of the longer side. That makes the results comparable
-   between resolutions. */
+   between resolutions.
+
+   Plain areas are left out of the average unless something is wrong there.
+   They're always perfect, so the background of a screenshot would hide that its
+   text is unreadable. */
 const EYE_BLUR = 0.001;
+const PLAIN_BLOCK = 8;    // pixels
 const originals = new WeakMap();    // the original only has to be blurred once
 function visualQuality(data, shown, w, h, weights) {
   const sigma = EYE_BLUR * Math.max(w, h);
@@ -516,21 +521,41 @@ function visualQuality(data, shown, w, h, weights) {
   for (let i = 0; i < w * h; i++) if (solid(i)) count++;
   let had = originals.get(data);
   if (!had || had.w !== w || had.count !== count) {
-    had = { w, count, view: blurredLab(data, solid, w, h, sigma, weights) };
+    had = { w, count, view: blurredLab(data, solid, w, h, sigma, weights),
+            detailed: detailedBlocks(data, solid, w, h) };
     originals.set(data, had);
   }
   const a = had.view, b = blurredLab(shown, solid, w, h, sigma, weights);
+  const blocksWide = Math.ceil(w / PLAIN_BLOCK);
   let sum = 0, total = 0;
   for (let i = 0; i < a.weight.length; i++) {
     const k = a.weight[i];
     if (!k) continue;
-    sum += k * ((a.lab[i * 3] - b.lab[i * 3]) ** 2 +
-                (a.lab[i * 3 + 1] - b.lab[i * 3 + 1]) ** 2 +
-                (a.lab[i * 3 + 2] - b.lab[i * 3 + 2]) ** 2);
+    const e = (a.lab[i * 3] - b.lab[i * 3]) ** 2 +
+              (a.lab[i * 3 + 1] - b.lab[i * 3 + 1]) ** 2 +
+              (a.lab[i * 3 + 2] - b.lab[i * 3 + 2]) ** 2;
+    const x = (i % a.width) * a.shrink, y = ((i / a.width) | 0) * a.shrink;
+    const block = ((y / PLAIN_BLOCK) | 0) * blocksWide + ((x / PLAIN_BLOCK) | 0);
+    if (!e && !had.detailed[block]) continue;
+    sum += k * e;
     total += k;
   }
   // 0 dB is an error of 1, the distance from black to white
   return sum ? -10 * Math.log10(sum / total) : Infinity;   // of the squared error
+}
+
+/* Which blocks of the original have more than one color, 1 or 0 for each. */
+function detailedBlocks(data, solid, w, h) {
+  const wide = Math.ceil(w / PLAIN_BLOCK);
+  const detailed = new Uint8Array(wide * Math.ceil(h / PLAIN_BLOCK));
+  const differ = (i, j) => solid(j) && (data[i * 4] !== data[j * 4] ||
+    data[i * 4 + 1] !== data[j * 4 + 1] || data[i * 4 + 2] !== data[j * 4 + 2]);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x;
+    if (solid(i) && ((x && differ(i, i - 1)) || (y && differ(i, i - w))))
+      detailed[((y / PLAIN_BLOCK) | 0) * wide + ((x / PLAIN_BLOCK) | 0)] = 1;
+  }
+  return detailed;
 }
 
 /* Blurs in linear light, as eyes do, and returns OKLab. Large images are shrunk
@@ -562,7 +587,7 @@ function blurredLab(rgba, solid, w, h, sigma, weights) {
     linearToLab(both[i * 4] / m, both[i * 4 + 1] / m, both[i * 4 + 2] / m, one);
     lab[i * 3] = one[0]; lab[i * 3 + 1] = one[1]; lab[i * 3 + 2] = one[2];
   }
-  return { lab, weight };
+  return { lab, weight, width: sw, shrink: f };
 }
 
 /* Blurs `lines` lines of `len` pixels, which are `step` apart along a line. */
