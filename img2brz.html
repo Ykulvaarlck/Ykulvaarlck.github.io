@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "2.3.0";</script>
+<script>var IMG2BRZ_VERSION = "2.3.1";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -259,24 +259,6 @@ images, the highest that can be converted">Reset</button>
     </div>
 
     <div class="panel">
-      <h2>Colors</h2>
-      <div class="row">
-        <label for="quality">Quality <span class="hint" id="qualityOut">best</span></label>
-        <input type="range" id="quality" min="0" max="100" step="1" value="100">
-      </div>
-      <dl class="stats">
-        <dt><abbr title="How close it looks to the original with the whole image in view.
-Higher is better, and 6 dB more means half the color error. Both
-images are blurred by 0.1% of the longer side before comparing,
-and flat areas count more.">Visual quality</abbr></dt><dd id="sVisual">-</dd>
-      </dl>
-      <div class="row" id="rowAlpha">
-        <label for="alpha">Alpha cutoff <span class="hint" id="alphaOut">128</span></label>
-        <input type="range" id="alpha" min="0" max="255" value="128">
-      </div>
-    </div>
-
-    <div class="panel">
       <h2>Component</h2>
       <div class="row">
         <label for="sticker">Sticker mode <span class="hint">image is flat against the wall</span></label>
@@ -312,6 +294,24 @@ and flat areas count more.">Visual quality</abbr></dt><dd id="sVisual">-</dd>
         <input type="number" id="gLayer" min="0" max="255" step="1" value="0">
       </div>
 
+    </div>
+
+    <div class="panel">
+      <h2>Colors</h2>
+      <div class="row">
+        <label for="quality">Quality <span class="hint" id="qualityOut">best</span></label>
+        <input type="range" id="quality" min="0" max="100" step="1" value="100">
+      </div>
+      <dl class="stats">
+        <dt><abbr title="How close it looks to the original with the whole image in view.
+Higher is better, and 6 dB more means half the color error. Both
+images are blurred by 0.1% of the longer side before comparing,
+and flat areas count more.">Visual quality</abbr></dt><dd id="sVisual">-</dd>
+      </dl>
+      <div class="row" id="rowAlpha">
+        <label for="alpha">Alpha cutoff <span class="hint" id="alphaOut">128</span></label>
+        <input type="range" id="alpha" min="0" max="255" value="128">
+      </div>
     </div>
 
     <div class="panel output">
