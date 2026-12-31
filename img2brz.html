@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "2.3.3";</script>
+<script>var IMG2BRZ_VERSION = "2.3.4";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1653,8 +1653,10 @@ const writer = () => window.BRS?.brdb?.writeBrzLegacy;
 function applyWidth() {
   const w = studsIn("wStuds");
   if (w === null || !state.bitmap) return;          // still typing
+  const h = studsIn("hStuds") ?? state.resH / state.pps;
   setPps(state.resW / w);                            // same pixels at another size
   if (locked()) $("hStuds").value = +(state.resH / state.pps).toFixed(2);
+  else state.resH = Math.max(1, Math.round(h * state.pps));
   showFactor();
   run();
 }
