@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "2.2.3";</script>
+<script>var IMG2BRZ_VERSION = "2.2.4";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1567,7 +1567,7 @@ function applyPps() {
   const w = studsIn("wStuds") ?? state.resW / state.pps;
   const h = studsIn("hStuds") ?? state.resH / state.pps;
   const ceiling = state.bitmap ? state.bitmap.width / w : Infinity;   // no upscaling
-  state.pps = Math.min(Math.max(v, 1), ceiling);
+  state.pps = Math.min(Math.max(v, MIN_PPS), ceiling);
   state.resW = Math.max(1, Math.round(w * state.pps));
   state.resH = Math.max(1, Math.round(h * state.pps));
   state.factor = effectiveFactor();
