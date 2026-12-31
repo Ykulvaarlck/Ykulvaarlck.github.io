@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "2.3.4";</script>
+<script>var IMG2BRZ_VERSION = "2.3.5";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1674,6 +1674,14 @@ function applyHeight() {
   run();
 }
 
+/* Turning it on goes back to the image's own ratio, by changing the height. */
+function applyLock() {
+  if (!locked() || !state.bitmap) return;
+  state.resH = Math.max(1, Math.round(state.resW * state.bitmap.height / state.bitmap.width));
+  showStuds();
+  run();
+}
+
 function applyPps() {
   const v = parseFloat($("pps").value);
   if (!Number.isFinite(v) || v <= 0) return;
@@ -1968,7 +1976,7 @@ $("hStuds").addEventListener("input", applyHeight);
 ["wStuds", "hStuds"].forEach(id => $(id).addEventListener("change", () => {
   if (state.bitmap) { showStuds(); run(); }
 }));
-$("lockAspect").addEventListener("change", () => { if (state.bitmap) { showStuds(); run(); } });
+$("lockAspect").addEventListener("change", applyLock);
 
 $("pps").addEventListener("input", applyPps);
 $("down").addEventListener("input", applyFactor);
