@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "2.1.6";</script>
+<script>var IMG2BRZ_VERSION = "2.1.7";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -289,8 +289,8 @@ kbd{font-family:var(--font); background:var(--el); color:#fff; border-radius:4px
         </select>
       </div>
       <div class="row" id="rowSlider">
-        <label for="slider">Material intensity <span class="hint" id="sliderOut">1</span></label>
-        <input type="range" id="slider" min="1" max="10" step="1" value="1">
+        <label for="slider">Material intensity <span class="hint" id="sliderOut">10</span></label>
+        <input type="range" id="slider" min="1" max="10" step="1" value="10">
       </div>
       <div class="row child graffiti">
         <label for="gDepth">Depth limit <span class="hint">cm</span></label>
@@ -1335,7 +1335,7 @@ function opts() {
     // a sticker is drawn at the back of the bricks
     baseZ: (+$("baseZ").value || 0) - ($("sticker").checked ? 2 * MICRO_HALF : 0),
     material: +$("material").value,
-    materialSlider: Math.max(1, Math.min(10, +$("slider").value || 1)),
+    materialSlider: Math.max(1, Math.min(10, +$("slider").value || 10)),
     graffitiDepth: clamp(+$("gDepth").value || 1, 1, 200),
     graffitiAngle: clamp(+$("gAngle").value || 0, 0, 180),
     graffitiLayer: Math.round(clamp(+$("gLayer").value || 0, 0, 255)),
