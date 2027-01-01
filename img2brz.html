@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 
 <!-- ==================== version ==================== -->
-<script>var IMG2BRZ_VERSION = "2.3.5";</script>
+<script>var IMG2BRZ_VERSION = "2.4.1";</script>
 <!-- ================================================= -->
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -56,7 +56,9 @@ main{display:grid; grid-template-columns:400px minmax(0,1fr); gap:16px; padding:
   #left{display:contents}
   #work{order:1} #settings{order:2} .notes{order:3}
 }
-.panel{background:var(--bg-primary); border-radius:var(--r-md); padding:0 14px 14px; overflow:hidden}
+.panel{background:var(--bg-primary); border-radius:var(--r-md); padding:0 14px 14px}
+.panel h2, .panel summary{border-radius:var(--r-md) var(--r-md) 0 0}
+.panel details:not([open]) > summary{border-radius:var(--r-md)}
 .panel + .panel{margin-top:16px}
 #left > .panel{margin-top:0}
 /* what matters on the left, the technical numbers on the right; stacked with
@@ -168,7 +170,17 @@ hr.split{border:0; border-top:2px solid var(--el-header); margin:12px 0 8px}
 .notes code{background:var(--bg-secondary); border-radius:4px; padding:1px 5px; font-size:13px}
 .notes p{margin:0 0 10px; max-width:78ch; color:var(--text); font-weight:400; font-size:15px; line-height:1.45}
 .notes p:last-child{margin-bottom:0}
-abbr{text-decoration:underline dotted; text-underline-offset:3px; cursor:help}
+abbr{text-decoration:underline dotted; text-underline-offset:3px; cursor:help; outline:0}
+/* tooltips, below the label. tabindex on the abbr makes them open on tap too */
+.row label, dl.stats dt, .notes abbr{position:relative}
+abbr[data-tip]:hover::after, abbr[data-tip]:focus::after{
+  content:attr(data-tip); position:absolute; left:0; top:calc(100% + 6px); z-index:10;
+  box-sizing:border-box; width:max-content; max-width:300px; padding:8px 12px;
+  background:var(--bg-secondary-alt); border:1px solid var(--el-pressed); border-radius:var(--r-sm);
+  box-shadow:0 4px 12px #0008; color:var(--text); font-size:14px; font-weight:700; line-height:1.35;
+  text-align:left; white-space:normal; pointer-events:none}
+/* these are at the bottom of the page, so open upwards */
+details dl.stats abbr[data-tip]::after{top:auto; bottom:calc(100% + 6px)}
 kbd{font-family:var(--font); background:var(--el); color:#fff; border-radius:4px; padding:0 5px}
 </style>
 </head>
@@ -217,7 +229,7 @@ kbd{font-family:var(--font); background:var(--el); color:#fff; border-radius:4px
     <p>Bigger pictures don't need more bricks, but higher resolutions and more colors do. Lowering the quality merges similar colors, mostly where you won't notice. Raising the downsample factor lowers the resolution.</p>
 
     <h3>Details</h3>
-    <p>A text component holds 32 KiB, so the image is split over as many as it needs. Every change of color costs a <code>&lt;color="RRGGBB"&gt;</code> tag, and the best places to change color are picked using the <a href="https://arxiv.org/abs/1101.1438" target="_blank" rel="noopener"><abbr title="Pruned Exact Linear Time">PELT</abbr> algorithm</a>. Differences in flat areas count more, since that's where you'd see them.</p>
+    <p>A text component holds 32 KiB, so the image is split over as many as it needs. Every change of color costs a <code>&lt;color="RRGGBB"&gt;</code> tag, and the best places to change color are picked using the <a href="https://arxiv.org/abs/1101.1438" target="_blank" rel="noopener"><abbr tabindex="0" data-tip="Pruned Exact Linear Time">PELT</abbr> algorithm</a>. Differences in flat areas count more, since that's where you'd see them.</p>
     <p>Bricks are placed on a 2cm grid, so if the size isn't a multiple of that, the image sticks out slightly at the bottom and/or right.</p>
     </details>
   </div>
@@ -290,8 +302,8 @@ images, the highest that can be converted">Reset</button>
         <input type="number" id="gAngle" min="0" max="180" step="1" value="45">
       </div>
       <div class="row child graffiti">
-        <label for="gLayer">Priority</label>
-        <input type="number" id="gLayer" min="0" max="255" step="1" value="0">
+        <label for="gLayer">Priority <span class="hint" id="gLayerOut">uses 0 and 1</span></label>
+        <input type="number" id="gLayer" min="0" max="254" step="1" value="0">
       </div>
 
     </div>
@@ -303,10 +315,7 @@ images, the highest that can be converted">Reset</button>
         <input type="range" id="quality" min="0" max="100" step="1" value="100">
       </div>
       <dl class="stats">
-        <dt><abbr title="How close it looks to the original with the whole image in view.
-Higher is better, and 6 dB more means half the color error. Both
-images are blurred by 0.1% of the longer side before comparing,
-and flat areas count more.">Visual quality</abbr></dt><dd id="sVisual">-</dd>
+        <dt><abbr tabindex="0" data-tip="How close it looks to the original with the whole image in view. Higher is better, and 6 dB more means half the color error. Both images are blurred by 0.1% of the longer side before comparing, and flat areas count more.">Visual quality</abbr></dt><dd id="sVisual">-</dd>
       </dl>
       <div class="row" id="rowAlpha">
         <label for="alpha">Alpha cutoff <span class="hint" id="alphaOut">128</span></label>
@@ -339,12 +348,11 @@ and flat areas count more.">Visual quality</abbr></dt><dd id="sVisual">-</dd>
 
         <hr class="split">
         <div class="row">
-          <label for="flat"><abbr title="0 counts every pixel the same.
-Higher protects flat areas more, and gives up busy ones sooner.">Flatness weighting</abbr> <span class="hint">0 is off, 1 is normal</span></label>
+          <label for="flat"><abbr tabindex="0" data-tip="0 counts every pixel the same. Higher protects flat areas more, and gives up busy ones sooner.">Flatness weighting</abbr> <span class="hint">0 is off, 1 is normal</span></label>
           <input type="number" id="flat" min="0" max="4" step="0.1" value="1">
         </div>
         <div class="row">
-          <label for="beta"><abbr title="PELT's beta parameter. Higher merges more.">Color tag penalty</abbr> <span class="hint">set by quality</span></label>
+          <label for="beta"><abbr tabindex="0" data-tip="PELT's beta parameter. Higher merges more.">Color tag penalty</abbr> <span class="hint">set by quality</span></label>
           <input type="number" id="beta" min="0" step="any" value="0.00001">
         </div>
 
@@ -361,9 +369,8 @@ Higher protects flat areas more, and gives up busy ones sooner.">Flatness weight
         <hr class="split">
         <dl class="stats">
           <dt>Bytes</dt><dd id="sChars">-</dd>
-          <dt><abbr title="How many times the color changes. Each one costs
-16 bytes, or 13 with short color tags.">Color tags</abbr></dt><dd id="sTags">-</dd>
-          <dt><abbr title="Euclidean distance in OKLab, times 100">Color error</abbr> (<abbr title="RMS (root mean square), with flat areas counting more">avg</abbr> / max)</dt><dd><span id="sAvg">-</span><span id="sMax"></span></dd>
+          <dt><abbr tabindex="0" data-tip="How many times the color changes. Each one costs 16 bytes, or 13 with short color tags.">Color tags</abbr></dt><dd id="sTags">-</dd>
+          <dt><abbr tabindex="0" data-tip="Euclidean distance in OKLab, times 100">Color error</abbr> (<abbr tabindex="0" data-tip="RMS (root mean square), with flat areas counting more">avg</abbr> / max)</dt><dd><span id="sAvg">-</span><span id="sMax"></span></dd>
         </dl>
       </details>
     </div>
@@ -431,14 +438,15 @@ function convert(data, w, h, o, memo) {
     ({ chunks, tags } = encode(read.cells, read.palette, read.rowEnd, w, h, o.limit, o.short, o.glyph));
     if (memo) Object.assign(memo, { key, data, shown, tags, chunks, rmse, maxErr, visual });
   }
+  const text = storable(o.material === GRAFFITI ? overlapped(o, GRAFFITI_OVERLAP) : o, scale);
   const placed = placeBricks(chunks, {
     w, h, px,
     baseZ: o.baseZ,
-    baseX: o.baseX * scale,   // these scale with the text
-    baseY: o.baseY * scale,
+    baseX: text.baseX * scale,   // these scale with the text
+    baseY: text.baseY * scale,
     planeY: 0,
   });
-  const { save, write } = buildSave(placed, Object.assign({ scale }, o));
+  const { save, write } = buildSave(placed, Object.assign({ scale }, o, text));
   return { chunks, outside: placed.outside, shown, tags, rmse, maxErr, visual, save, write };
 }
 
@@ -903,7 +911,14 @@ function placeBricks(chunks, opts) {
      move everything up. */
   const all = [...textBricks, ...fillerBricks, ...padding];
   const lift = Math.max(0, ...textBricks.map(b => MICRO_HALF - b.position[2]));
-  for (const b of all) b.position[2] += lift;
+
+  /* Until here X goes right, Y towards the viewer and Z up. Turn it all so that
+     the picture faces +X, which is forward in game. */
+  for (const b of all) {
+    const [right, near, up] = b.position;
+    b.position = [near, boxW - right, up + lift];
+  }
+  for (const b of padding) b.size = [b.size[1], b.size[0], b.size[2]];
 
   return { textBricks, fillerBricks, padding, outside };
 }
@@ -938,7 +953,7 @@ function placeText(chunks, boxW, boxH, opts) {
     prev = at;
     const row = (at / wide) | 0, col = ((at - row * wide) / perCube) | 0;
     return {
-      chunk,
+      chunk, index: i,
       position: [2 * col + MICRO_HALF, planeY, boxH - 2 * row - MICRO_HALF],
       // from the brick's top left corner to where its text starts
       offset: {
@@ -1015,14 +1030,14 @@ function padBox(textBricks, boxW, boxH, planeY) {
    turned so that its text has the same position and direction as a micro's.
    The last two need their text rotated by 180 degrees for that. The two with
    `front` make up the front face of the cube. */
-const MICRO = { asset: 0, direction: 4, rotation: 3, face: 1, turn: 0 };
+const MICRO = { asset: 0, direction: 4, rotation: 2, face: 1, turn: 0 };
 const WEDGES = [
-  { asset: 1, direction: 4, rotation: 1, face: 0, turn: 0 },
-  { asset: 1, direction: 2, rotation: 0, face: 4, turn: 0 },
-  { asset: 1, direction: 3, rotation: 2, face: 5, turn: 0, front: true },
-  { asset: 2, direction: 4, rotation: 3, face: 1, turn: 0, front: true },
-  { asset: 1, direction: 5, rotation: 3, face: 1, turn: 180 },
-  { asset: 2, direction: 2, rotation: 2, face: 4, turn: 180 },
+  { asset: 1, direction: 4, rotation: 0, face: 0, turn: 0 },
+  { asset: 1, direction: 0, rotation: 0, face: 4, turn: 0 },
+  { asset: 1, direction: 1, rotation: 2, face: 5, turn: 0, front: true },
+  { asset: 2, direction: 4, rotation: 2, face: 1, turn: 0, front: true },
+  { asset: 1, direction: 5, rotation: 0, face: 1, turn: 180 },
+  { asset: 2, direction: 0, rotation: 2, face: 4, turn: 180 },
 ];
 
 function trim(v) { return Math.round(v * 1e6) / 1e6; }   // removes float noise
@@ -1111,7 +1126,8 @@ function textComponent(b, o) {
       ScuffWidth: 0,
       GraffitiDepthLimit: o.graffitiDepth,
       GraffitiAngleLimit: o.graffitiAngle,
-      GraffitiLayer: o.graffitiLayer,
+      // neighbors overlap, and the same priority would make them flicker
+      GraffitiLayer: o.graffitiLayer + b.index % 2,
       bEnabled: true,
       Face: b.shape.face,
       bAlignToWedge: false,
@@ -1158,18 +1174,20 @@ const GAME_VERSION = "CL15526";
 
    The game rounds the position of each character a little, which leaves hairline
    gaps between hyphens that only touch. So they are spaced 95/256 em apart
-   instead of 372/1000, an overlap of 0.24%. In game, 0.11% still had gaps, and
-   more than needed flickers up close. Rows don't need any. */
+   instead of 372/1000, and rows 143/2048 instead of 70/1000. Both overlap by
+   0.24 to 0.26%. In game, 0.11% still had gaps between columns, and more than
+   needed flickers up close. */
 const FONT = "IosevkaTerm";
-const HYPHEN_STEP = 95 / 256;   // em
+const HYPHEN_STEP = 95 / 256, ROW_STEP = 143 / 2048;   // em
 const PIXEL = {
   glyph: HYPHEN,
-  lineHeight: 2 * 743 / 70,
-  widthScale: 0.07 / HYPHEN_STEP,
-  lineOffset: 32 * 0.07 - 40,
+  lineHeight: 2 * 0.743 / ROW_STEP,
+  widthScale: ROW_STEP / HYPHEN_STEP,
+  lineOffset: 32 * ROW_STEP - 40,
   kerning: 32 * (HYPHEN_STEP - 0.5),
-  baseX: 1 - 2 * (0.064 + 0.372 / 2) / HYPHEN_STEP,   // centers the ink
-  baseY: 2 * (735 - 375) / 70,
+  // center the ink
+  baseX: 1 - 2 * (0.064 + 0.372 / 2) / HYPHEN_STEP,
+  baseY: 2 * (0.735 - (0.305 + 0.375) / 2) / ROW_STEP - 1,
 };
 const BIG_PIXEL = {
   glyph: BLOCK,
@@ -1181,6 +1199,44 @@ const BIG_PIXEL = {
   baseY: 2 * (735 - 965) / 1250,
 };
 const BIG_PIXEL_BELOW = 1;      // pixels per stud
+
+/* The game stores the em size (LineHeight / 0.743) as a 16-bit float. Rounding
+   it adds up over the rows, so a component's text would end slightly too high or
+   too low, leaving a gap at the next one. This rounds it up beforehand, and
+   changes the other values so that rows and columns stay where they were. */
+function storable(pixel, scale) {
+  const em = pixel.lineHeight * scale / 0.743;
+  const step = 2 ** (Math.floor(Math.log2(em)) - 10);
+  const grow = Math.ceil(em / step - 1e-6) * step / em;     // under 1.001
+  return {
+    lineHeight: pixel.lineHeight * grow,
+    widthScale: pixel.widthScale / grow,
+    lineOffset: (40 + pixel.lineOffset) / grow - 40,
+    kerning: pixel.kerning,
+    baseX: pixel.baseX,
+    baseY: (pixel.baseY + 1) * grow - 1,      // keeps the ink centered
+  };
+}
+
+/* Makes pixels larger but not further apart, by a fraction of their size.
+
+   Graffiti is blended onto the surface, with edges about one screen pixel soft,
+   so where two characters meet the surface shows through as a thin line. In
+   game, 2% still had lines and 5% didn't. Overlap doesn't flicker here, as the
+   characters of a text are always drawn in the same order. */
+const GRAFFITI = 1;       // the material
+const GRAFFITI_OVERLAP = 0.05;
+function overlapped(pixel, by) {
+  const grow = 1 + by;
+  return {
+    lineHeight: pixel.lineHeight * grow,
+    widthScale: pixel.widthScale,
+    lineOffset: (40 + pixel.lineOffset) / grow - 40,
+    kerning: (16 + pixel.kerning) / grow - 16,
+    baseX: 1 - (1 - pixel.baseX) * grow,      // keeps the ink centered
+    baseY: (pixel.baseY + 1) * grow - 1,
+  };
+}
 
 /* The prefab's bounds, which cover the bricks but not the text, as in game.
 
@@ -1529,7 +1585,7 @@ function opts() {
     materialSlider: Math.max(1, Math.min(10, +$("slider").value || 10)),
     graffitiDepth: clamp(+$("gDepth").value || 1, 1, 200),
     graffitiAngle: clamp(+$("gAngle").value || 0, 0, 180),
-    graffitiLayer: Math.round(clamp(+$("gLayer").value || 0, 0, 255)),
+    graffitiLayer: priority(),
     showBricks: $("showBricks").checked,
     name: state.name,
   }, pps < BIG_PIXEL_BELOW ? BIG_PIXEL : PIXEL);
@@ -1627,21 +1683,73 @@ function setMessage(text, kind) {
 
 /* ---------------- saving it */
 
-function save() {
+async function save() {
   const write = writer();
   if (!write) { setMessage(NO_WRITER, "bad"); return; }
-  const r = state.result;
+  const { result: r, name, w, h } = state;       // may change while loading
   if (!r) return;
   try {
-    const bytes = write(r.save, r.write);
+    const [compress, thumbnail] = await Promise.all([
+      loadZstd().catch(e => console.warn("Saving uncompressed:", e)),
+      makeThumbnail(r.shown, w, h),
+    ]);
+    const bytes = write(r.save, Object.assign({}, r.write, compress && { compress }, { thumbnail }));
     const url = URL.createObjectURL(new Blob([bytes], { type: "application/octet-stream" }));
     const a = document.createElement("a");
-    a.href = url; a.download = state.name + ".brz";
+    a.href = url; a.download = name + ".brz";
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   } catch (err) {
     setMessage("Writing the save failed: " + err.message, "bad");
   }
+}
+
+/* The picture shown in the game's prefab list, a square PNG. The game's own are
+   1024 wide, but for a photo that would be larger than the rest of the file. */
+const THUMBNAIL = 256;
+async function makeThumbnail(shown, w, h) {
+  const full = document.createElement("canvas");
+  full.width = w; full.height = h;
+  full.getContext("2d").putImageData(new ImageData(shown, w, h), 0, 0);
+
+  const small = document.createElement("canvas");
+  small.width = small.height = THUMBNAIL;
+  const ctx = small.getContext("2d");
+  const k = THUMBNAIL / Math.max(w, h), tw = Math.max(1, w * k), th = Math.max(1, h * k);
+  ctx.imageSmoothingEnabled = k < 1;       // keep enlarged pixels sharp
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(full, (THUMBNAIL - tw) / 2, (THUMBNAIL - th) / 2, tw, th);
+  const png = await new Promise(done => small.toBlob(done, "image/png"));
+  return new Uint8Array(await png.arrayBuffer());
+}
+
+/* Zstd, which the game uses in its own files, but browsers don't offer. Only
+   loaded on the first save. Files are valid without it, just much larger.
+
+   This is the plain Emscripten module inside the package, as the package's own
+   entry point needs a bundler. */
+const ZSTD = "https://cdn.jsdelivr.net/npm/@bokuweb/zstd-wasm@0.0.28/dist/web/";
+const ZSTD_LEVEL = 3;     // higher ones are much slower, and not much smaller
+let zstd = null;
+function loadZstd() {
+  return zstd ??= startZstd().catch(e => { zstd = null; throw e; });    // retry next time
+}
+async function startZstd() {
+  const [module, wasm] = await Promise.all([import(ZSTD + "zstd.js"), fetch(ZSTD + "zstd.wasm")]);
+  if (!wasm.ok) throw new Error("zstd.wasm: " + wasm.status);
+  const z = await module.default({ wasmBinary: await wasm.arrayBuffer() });
+  return data => {
+    const room = z._ZSTD_compressBound(data.length);
+    const from = z._malloc(data.length), to = z._malloc(room);
+    try {
+      if (!from || !to) return null;      // null stores it uncompressed
+      z.HEAPU8.set(data, from);
+      const size = z._ZSTD_compress(to, room, from, data.length, ZSTD_LEVEL);
+      return z._ZSTD_isError(size) ? null : z.HEAPU8.slice(to, to + size);
+    } finally {
+      z._free(from); z._free(to);
+    }
+  };
 }
 
 /* Missing if the script was blocked or the connection failed. */
@@ -1840,7 +1948,11 @@ const showSlider = () => { showMaterial(); run(); };
 
 /* These ignore the intensity. */
 const FLAT_MATERIALS = [0, 2];   // unlit, plastic
-const GRAFFITI = 1;
+/* Every other text brick gets the next priority up. */
+const priority = () => Math.round(clamp(+$("gLayer").value || 0, 0, 254));
+function showPriority() {
+  $("gLayerOut").textContent = "uses " + priority() + " and " + (priority() + 1);
+}
 function showMaterial() {
   const m = +$("material").value;
   const flat = FLAT_MATERIALS.indexOf(m) >= 0;
@@ -2006,7 +2118,10 @@ wheelable("slider", showSlider, 1);
   $(id).addEventListener("change", run);
 });
 
+$("gLayer").addEventListener("input", showPriority);
+
 showMaterial();
+showPriority();
 showQualityLabel();
 $("ver").textContent = "v" + VERSION;
 setMessage("", "");       // warns right away if the library is missing
